@@ -104,7 +104,18 @@ final class Menus {
 		int dir = direction(c, pad);
 		if (dir >= 0) {
 			mc.setLastInputType(InputType.KEYBOARD_ARROW); // shows the focus outline
-			key(screen, ARROWS[dir], 0);
+			// A focused text box would keep left/right to move its caret, trapping the d-pad. On a controller
+			// it's typed in with the on-screen keyboard (A), so the d-pad always moves between widgets.
+			if (focused(screen) instanceof AbstractWidget box && isText(box) && box.active) {
+				box.active = false;
+				try {
+					key(screen, ARROWS[dir], 0);
+				} finally {
+					box.active = true;
+				}
+			} else {
+				key(screen, ARROWS[dir], 0);
+			}
 		}
 		if (pad.pressed(Pad.A)) {
 			mc.setLastInputType(InputType.KEYBOARD_ARROW);
@@ -162,6 +173,21 @@ final class Menus {
 		}
 		for (AbstractWidget w : widgets(screen)) points.add(new int[] {w.getX() + w.getWidth() / 2, w.getY() + w.getHeight() / 2});
 		return points;
+	}
+
+	/** {x, y, width, height} of the slot or button at a point, one pixel outside it, or null for neither. */
+	static int @Nullable [] highlightRect(Screen screen, int x, int y) {
+		if (screen instanceof AbstractContainerScreen<?> s) {
+			var acc = (dev.splitscreen.mixin.ContainerScreenAccessor) s;
+			for (Slot slot : s.getMenu().slots) {
+				int sx = acc.ss$leftPos() + slot.x, sy = acc.ss$topPos() + slot.y;
+				if (slot.isActive() && x >= sx && x < sx + 16 && y >= sy && y < sy + 16) return new int[] {sx - 1, sy - 1, 18, 18};
+			}
+		}
+		for (AbstractWidget w : widgets(screen)) {
+			if (w.isMouseOver(x, y)) return new int[] {w.getX() - 1, w.getY() - 1, w.getWidth() + 2, w.getHeight() + 2};
+		}
+		return null;
 	}
 
 	private static void pointer(Ctx c, Pad pad, Screen screen, @Nullable List<int[]> points) {

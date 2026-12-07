@@ -81,6 +81,8 @@ public final class Ctx {
 	private LevelExtractor levelExtractor;
 	private ParticleEngine particleEngine;
 	private User user;
+	/** First person, behind or in front: F5 / the Camera button only changes the player who pressed it. */
+	private net.minecraft.client.CameraType cameraType = net.minecraft.client.CameraType.FIRST_PERSON;
 	private boolean[] keyDown = new boolean[0];
 	private int[] keyClicks = new int[0];
 
@@ -123,6 +125,7 @@ public final class Ctx {
 		this.navScreen = null;
 		this.keyboard = null;
 		this.radial = null;
+		this.cameraType = net.minecraft.client.CameraType.FIRST_PERSON;
 		this.viewOptions = ViewOptions.current(); // player 1's until this player's profile loads its own
 		this.viewOptions[ViewOptions.RENDER_DISTANCE] = Math.min((Integer) this.viewOptions[ViewOptions.RENDER_DISTANCE], ViewOptions.EXTRA_RENDER_DISTANCE);
 		java.util.Arrays.fill(this.padHeld, false);
@@ -171,6 +174,7 @@ public final class Ctx {
 		LevelExtractor le = mc.levelExtractor; acc.ss$setLevelExtractor(this.levelExtractor); this.levelExtractor = le;
 		ParticleEngine pe = mc.particleEngine; acc.ss$setParticleEngine(this.particleEngine); this.particleEngine = pe;
 		User user = mc.getUser(); acc.ss$setUser(this.user); this.user = user;
+		net.minecraft.client.CameraType camera = mc.options.getCameraType(); mc.options.setCameraType(this.cameraType); this.cameraType = camera;
 		if (this.viewOptions != null) ViewOptions.swap(this.viewOptions);
 
 		// Key state: each player has its own idea of which bindings are held or were clicked.

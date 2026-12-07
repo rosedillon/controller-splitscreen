@@ -15,7 +15,6 @@ import net.minecraft.resources.Identifier;
 /** Drawing with Controllable's art (MIT, MrCrayfish): button icons, the menu cursor and the controller toast. */
 public final class Gfx {
 	private static final FontDescription BUTTONS = new FontDescription.Resource(id("buttons"));
-	private static final Identifier CURSOR = id("textures/gui/cursor.png");
 	private static final Identifier CONTROLLER = id("textures/gui/controller.png");
 	private static final Identifier TOAST = id("toast/connection");
 	/** Name tag colours for players 1 to 4. */
@@ -51,9 +50,14 @@ public final class Gfx {
 		return c.pad != null ? c.pad.iconStyle() : 0;
 	}
 
-	static void cursor(GuiGraphicsExtractor g, int x, int y, boolean hover) {
-		// The dark style: the cursor only shows over inventories, which are light grey.
-		g.blit(RenderPipelines.GUI_TEXTURED, CURSOR, x - 8, y - 8, hover ? 32 : 0, 32, 16, 16, 32, 32, 64, 192);
+	/**
+	 * The controller's highlight: a thin outline around the slot or button it's on, so nothing covers the
+	 * items (Minecraft's own hover shading shows too). A small dot on screens with nothing to snap to.
+	 */
+	static void cursor(GuiGraphicsExtractor g, net.minecraft.client.gui.screens.Screen screen, int x, int y) {
+		int[] r = Menus.highlightRect(screen, x, y);
+		if (r == null) g.fill(x - 1, y - 1, x + 1, y + 1, 0xFFFFFFFF);
+		else g.outline(r[0], r[1], r[2], r[3], 0xFFFFFFFF);
 	}
 
 	/** Name and colour in the corner of each view, and a join prompt while a spare controller is plugged in. */
