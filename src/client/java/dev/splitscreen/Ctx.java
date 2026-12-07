@@ -50,7 +50,7 @@ public final class Ctx {
 
 	// controller state
 	public double cursorX, cursorY;
-	public boolean cursorOn, sneakToggled, wasHoldingLeft;
+	public boolean cursorOn, sneakToggled, sprintToggled, wasHoldingLeft;
 	/** A screen is waiting for a button press, so menu controls (B = back) stay out of the way. */
 	boolean capturing;
 	int lastHurt;
@@ -116,6 +116,7 @@ public final class Ctx {
 		this.sentOptions = false;
 		this.cursorOn = false;
 		this.sneakToggled = false;
+		this.sprintToggled = false;
 		this.wasHoldingLeft = false;
 		this.fromMenu = false;
 		this.scrollAcc = 0;

@@ -64,6 +64,7 @@ final class Controls {
 		c.wasHoldingLeft = false;
 		if (mc.player == null) {
 			c.sneakToggled = false;
+			c.sprintToggled = false;
 			return;
 		}
 		Profile p = c.profile();
@@ -85,7 +86,14 @@ final class Controls {
 		hold(c, 0, o.keyJump, live && pad.down(jump));
 		hold(c, 1, o.keyAttack, live && pad.down(attack));
 		hold(c, 2, o.keyUse, live && pad.down(use));
-		hold(c, 3, o.keySprint, pad.down(p.bind(Bind.SPRINT)) || (mc.player.isSprinting() && pad.ly() < -0.5F));
+		if (p.toggleSprint) {
+			// Like vanilla's toggle sprint: one press and the sprint key stays held, so you sprint every time you
+			// push forward, until it's pressed again.
+			if (pad.pressed(p.bind(Bind.SPRINT))) c.sprintToggled = !c.sprintToggled;
+			hold(c, 3, o.keySprint, c.sprintToggled);
+		} else {
+			hold(c, 3, o.keySprint, pad.down(p.bind(Bind.SPRINT)) || (mc.player.isSprinting() && pad.ly() < -0.5F));
+		}
 		hold(c, 4, o.keyUp, pad.ly() < -0.5F);
 		hold(c, 5, o.keyDown, pad.ly() > 0.5F);
 		hold(c, 6, o.keyLeft, pad.lx() < -0.5F);

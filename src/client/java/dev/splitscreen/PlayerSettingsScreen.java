@@ -59,6 +59,11 @@ final class PlayerSettingsScreen extends OptionsSubScreen {
 			.create(Component.literal("Icons"), (b, v) -> p.icons = v);
 		this.list.addSmall(look, invert);
 		this.list.addSmall(rumble, icons);
+		CycleButton<Boolean> sprint = CycleButton.onOffBuilder(p.toggleSprint).create(Component.literal("Toggle sprint"), (b, v) -> {
+			p.toggleSprint = v;
+			this.c.sprintToggled = false; // start from "not sprinting" either way
+		});
+		this.list.addSmall(sprint, null);
 
 		if (this.c == Split.current()) {
 			this.list.addHeader(Component.literal("View"));

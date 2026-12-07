@@ -16,7 +16,7 @@ public final class Profile {
 
 	public final String name;
 	float sensitivity;
-	boolean invertY, rumble;
+	boolean invertY, rumble, toggleSprint;
 	int icons; // row in Controllable's buttons.png, or -1 to match the controller
 	final int[] binds = new int[Controls.Bind.values().length];
 	/** ViewOptions values by key, as text. */
@@ -28,6 +28,7 @@ public final class Profile {
 		this.sensitivity = Math.clamp(number("sensitivity", 1F), 0.25F, 3F);
 		this.invertY = Boolean.parseBoolean(get("invertY", "false"));
 		this.rumble = Boolean.parseBoolean(get("rumble", "true"));
+		this.toggleSprint = Boolean.parseBoolean(get("toggleSprint", "false"));
 		this.icons = Math.clamp((int) number("icons", -1), -1, 9);
 		for (Controls.Bind b : Controls.Bind.values()) {
 			int button = (int) number("bind." + b.name(), b.button);
@@ -84,6 +85,7 @@ public final class Profile {
 		set("sensitivity", String.valueOf(this.sensitivity));
 		set("invertY", String.valueOf(this.invertY));
 		set("rumble", String.valueOf(this.rumble));
+		set("toggleSprint", String.valueOf(this.toggleSprint));
 		set("icons", String.valueOf(this.icons));
 		for (Controls.Bind b : Controls.Bind.values()) set("bind." + b.name(), String.valueOf(bind(b)));
 		this.view.forEach((k, v) -> set("view." + k, v));
