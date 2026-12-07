@@ -1,38 +1,25 @@
 package dev.splitscreen.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.splitscreen.Split;
-import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.layouts.GridLayout;
+import net.minecraft.client.gui.layouts.LayoutElement;
+import net.minecraft.client.gui.layouts.LayoutSettings;
 import net.minecraft.client.gui.screens.PauseScreen;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.Component;
-import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** The layout switch and the controller manager, in the pause menu where mouse and controller players can both reach them. */
+/** One "Splitscreen..." button in the pause menu's own column, right under "Back to Game". */
 @Mixin(PauseScreen.class)
-abstract class PauseScreenMixin extends Screen {
-	@Shadow @Final private boolean showPauseMenu;
-
-	private PauseScreenMixin(Component title) {
-		super(title);
-	}
-
-	@Inject(method = "init", at = @At("TAIL"))
-	private void ss$buttons(CallbackInfo ci) {
-		if (!this.showPauseMenu) return;
-		this.addRenderableWidget(Button.builder(Split.layoutLabel(), b -> {
-			Split.toggleLayout();
-			b.setMessage(Split.layoutLabel());
-		}).bounds(4, 4, 150, 20).build());
-		this.addRenderableWidget(Split.controllersButton(this, 4, 28));
-		this.addRenderableWidget(Split.settingsButton(this, 4, 52));
-		this.addRenderableWidget(Button.builder(Split.hudLiftLabel(), b -> {
-			Split.cycleHudLift();
-			b.setMessage(Split.hudLiftLabel());
-		}).bounds(4, 76, 150, 20).build());
+abstract class PauseScreenMixin {
+	@WrapOperation(
+		method = "createPauseMenu",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/layouts/GridLayout$RowHelper;addChild(Lnet/minecraft/client/gui/layouts/LayoutElement;ILnet/minecraft/client/gui/layouts/LayoutSettings;)Lnet/minecraft/client/gui/layouts/LayoutElement;", ordinal = 0)
+	)
+	private LayoutElement ss$splitscreenButton(GridLayout.RowHelper rows, LayoutElement backToGame, int span, LayoutSettings settings, Operation<LayoutElement> original) {
+		LayoutElement added = original.call(rows, backToGame, span, settings);
+		rows.addChild(Split.menuButton((PauseScreen) (Object) this), 2);
+		return added;
 	}
 }

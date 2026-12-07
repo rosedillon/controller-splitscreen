@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A local player's name and controller settings. The name decides the player's UUID on the world
@@ -16,8 +17,18 @@ public final class Profile {
 
 	public final String name;
 	float sensitivity;
-	boolean invertY, rumble, toggleSprint;
+	boolean invertY, rumble, toggleSprint, toggleSneak;
 	int icons; // row in Controllable's buttons.png, or -1 to match the controller
+	/** Where the skin comes from: SKIN_ACCOUNT, SKIN_FILE or SKIN_DEFAULT. */
+	String skinFrom;
+	/** Account to borrow the skin from; empty means the account with this profile's own name. */
+	String skinAccount;
+	/** A picture in config/splitscreen-skins, for SKIN_FILE. */
+	String skinFile;
+	boolean slim;
+	/** CAPE_ACCOUNT (whatever the skin's account wears), CAPE_NONE, or an official cape's texture hash (Looks.CAPES). */
+	String cape;
+	static final String SKIN_ACCOUNT = "account", SKIN_FILE = "file", SKIN_DEFAULT = "default", CAPE_ACCOUNT = "account", CAPE_NONE = "none";
 	final int[] binds = new int[Controls.Bind.values().length];
 	/** ViewOptions values by key, as text. */
 	final Map<String, String> view = new HashMap<>();
@@ -29,7 +40,13 @@ public final class Profile {
 		this.invertY = Boolean.parseBoolean(get("invertY", "false"));
 		this.rumble = Boolean.parseBoolean(get("rumble", "true"));
 		this.toggleSprint = Boolean.parseBoolean(get("toggleSprint", "false"));
+		this.toggleSneak = Boolean.parseBoolean(get("toggleSneak", "true"));
 		this.icons = Math.clamp((int) number("icons", -1), -1, 9);
+		this.skinFrom = get("skinFrom", SKIN_ACCOUNT);
+		this.skinAccount = get("skinAccount", "");
+		this.skinFile = get("skinFile", "");
+		this.slim = Boolean.parseBoolean(get("slim", "false"));
+		this.cape = get("cape", CAPE_ACCOUNT);
 		for (Controls.Bind b : Controls.Bind.values()) {
 			int button = (int) number("bind." + b.name(), b.button);
 			this.binds[b.ordinal()] = button >= 0 && button <= Pad.RT ? button : b.button;
@@ -42,6 +59,17 @@ public final class Profile {
 
 	static Profile get(String name) {
 		return CACHE.computeIfAbsent(name, Profile::new);
+	}
+
+	/** A profile someone here is using or has picked, without making one for any other name (LAN friends). */
+	static @Nullable Profile loaded(String name) {
+		return CACHE.get(name);
+	}
+
+	/** The account whose skin this profile wears, or null for a picture file or the default skin. */
+	@Nullable String skinAccountName() {
+		if (!SKIN_ACCOUNT.equals(this.skinFrom)) return null;
+		return this.skinAccount.isBlank() ? this.name : this.skinAccount.trim();
 	}
 
 	/** Profiles made for extra players, oldest first. */
@@ -86,7 +114,13 @@ public final class Profile {
 		set("invertY", String.valueOf(this.invertY));
 		set("rumble", String.valueOf(this.rumble));
 		set("toggleSprint", String.valueOf(this.toggleSprint));
+		set("toggleSneak", String.valueOf(this.toggleSneak));
 		set("icons", String.valueOf(this.icons));
+		set("skinFrom", this.skinFrom);
+		set("skinAccount", this.skinAccount);
+		set("skinFile", this.skinFile);
+		set("slim", String.valueOf(this.slim));
+		set("cape", this.cape);
 		for (Controls.Bind b : Controls.Bind.values()) set("bind." + b.name(), String.valueOf(bind(b)));
 		this.view.forEach((k, v) -> set("view." + k, v));
 		Settings.save();

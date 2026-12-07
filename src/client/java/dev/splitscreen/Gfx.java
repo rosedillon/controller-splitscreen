@@ -6,6 +6,8 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.toasts.Toast;
 import net.minecraft.client.gui.components.toasts.ToastManager;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;
@@ -58,6 +60,37 @@ public final class Gfx {
 		int[] r = Menus.highlightRect(screen, x, y);
 		if (r == null) g.fill(x - 1, y - 1, x + 1, y + 1, 0xFFFFFFFF);
 		else g.outline(r[0], r[1], r[2], r[3], 0xFFFFFFFF);
+	}
+
+	/**
+	 * What each button does in an inventory, along the bottom of the player's view (or the top, if the
+	 * inventory reaches the bottom). The least important hints go first when the view is narrow.
+	 */
+	static void inventoryHints(GuiGraphicsExtractor g, Ctx c, AbstractContainerScreen<?> screen) {
+		Font font = Minecraft.getInstance().font;
+		boolean holding = !screen.getMenu().getCarried().isEmpty();
+		boolean creative = screen instanceof CreativeModeInventoryScreen;
+		java.util.List<Object[]> hints = new java.util.ArrayList<>();
+		hints.add(new Object[] {Pad.A, holding ? "Place" : "Pick up"});
+		hints.add(new Object[] {Pad.X, holding ? "Place one" : "Take half"});
+		hints.add(new Object[] {Pad.B, "Close"});
+		if (!holding) hints.add(new Object[] {Pad.Y, "Quick move"});
+		hints.add(new Object[] {Pad.RT, "Drop one"});
+		hints.add(creative ? new Object[] {Pad.RB, "Next tab"} : new Object[] {Pad.RB, "Drop stack"});
+		int style = style(c), room = screen.width - 8;
+		MutableComponent line = Component.empty();
+		for (Object[] h : hints) {
+			MutableComponent next = line.copy().append(line.getSiblings().isEmpty() ? "" : "   ").append(button((Integer) h[0], style)).append(" " + h[1]);
+			if (font.width(next) > room) break;
+			line = next;
+		}
+		var acc = (dev.splitscreen.mixin.ContainerScreenAccessor) screen;
+		int w = font.width(line), x = (screen.width - w) / 2;
+		int bottom = screen.height - 14 - Split.hudLift();
+		int y = acc.ss$topPos() + acc.ss$imageHeight() <= bottom - 2 ? bottom : acc.ss$topPos() >= 16 ? 2 : -1;
+		if (y < 0) return; // the inventory fills the view: no room without covering slots
+		g.fill(x - 4, y - 2, x + w + 4, y + 11, 0xA0000000);
+		g.text(font, line, x, y, 0xFFFFFFFF);
 	}
 
 	/** Name and colour in the corner of each view, and a join prompt while a spare controller is plugged in. */

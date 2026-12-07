@@ -17,6 +17,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class ClientPacketListenerMixin {
 	@Inject(method = "prepareKeyPair", at = @At("HEAD"), cancellable = true)
 	private void ss$noKeyForExtras(CallbackInfo ci) {
-		if (Split.isExtraConnection(((ListenerConnectionAccessor) this).ss$connection())) ci.cancel();
+		var connection = ((ListenerConnectionAccessor) this).ss$connection();
+		// Player 1 hosting as a local profile is in the same spot: an offline name holding the account's key.
+		boolean hostingAsProfile = Split.hostingAs != null && connection != null && connection.isMemoryConnection();
+		if (Split.isExtraConnection(connection) || hostingAsProfile) ci.cancel();
 	}
 }

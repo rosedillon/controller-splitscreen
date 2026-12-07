@@ -19,5 +19,6 @@ abstract class TitleScreenMixin extends Screen {
 	@Inject(method = "init", at = @At("TAIL"))
 	private void ss$controllers(CallbackInfo ci) {
 		this.addRenderableWidget(Split.controllersButton(this, 4, 4));
+		this.addRenderableWidget(Split.whoButton(this, 4, 28));
 	}
 }

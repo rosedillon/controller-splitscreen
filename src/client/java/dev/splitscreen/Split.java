@@ -141,7 +141,8 @@ public final class Split {
 		if (!inExtra()) {
 			ticks++;
 			p1RenderDistance = Minecraft.getInstance().options.renderDistance().get();
-			if (P1.profile == null) P1.profile = Profile.get(Minecraft.getInstance().getUser().getName());
+			String p1 = p1Name();
+			if (P1.profile == null || !P1.profile.name.equals(p1)) P1.profile = Profile.get(p1);
 			assignPads(Pad.poll());
 		}
 		Controls.tick(current);
@@ -265,7 +266,10 @@ public final class Split {
 		c.pad = pad;
 		EXTRAS.add(c);
 		layout();
-		run(c, () -> mc.gui.setScreen(new ProfileScreen(c)));
+		run(c, () -> mc.gui.setScreen(new ProfileScreen(
+			null, Component.literal("Player " + (c.slot + 1) + ": who's playing?"), c.slot, null, Split::nameFree,
+			name -> connect(c, Profile.get(name)), () -> c.leaving = true
+		)));
 		LOG.info("player {} joined splitscreen on controller {}", slot + 1, pad == null ? "none" : pad.name);
 		return c;
 	}
@@ -282,7 +286,7 @@ public final class Split {
 		if (mc.getSingleplayerServer() == null || !EXTRAS.contains(c) || c.connection != null || c.profile != null) return;
 		c.profile = profile; // claims the name while the lookup runs
 		run(c, () -> mc.gui.setScreen(new GenericMessageScreen(Component.literal("Looking up " + profile.name + "'s skin..."))));
-		Skins.fetch(profile.name).thenRunAsync(() -> {
+		Skins.prepare(profile).thenRunAsync(() -> {
 			if (EXTRAS.contains(c) && c.profile == profile) connectNow(c, profile); // unless they left meanwhile
 		}, mc);
 	}
@@ -343,8 +347,10 @@ public final class Split {
 		laidOutGuiScales = guiScales();
 		List<Ctx> all = all();
 		int[][] rects = Layout.rects(all.size(), realW, realH, Settings.vertical());
+		int turn = Settings.viewRotation();
 		for (int i = 0; i < all.size(); i++) {
-			int x = rects[i][0], y = rects[i][1], vw = rects[i][2], vh = rects[i][3];
+			int[] r = rects[(i + turn) % all.size()]; // "Swap" in the pause menu turns who sits where
+			int x = r[0], y = r[1], vw = r[2], vh = r[3];
 			int screenW = Math.max(1, vw * w.ss$screenWidth() / Math.max(1, realW));
 			int screenH = Math.max(1, vh * w.ss$screenHeight() / Math.max(1, realH));
 			int scale = guiScale(vw, vh, laidOutGuiScales[i]);
@@ -375,6 +381,7 @@ public final class Split {
 			c.keyboard.draw(g, c, screen);
 		} else if (c.cursorOn) {
 			Gfx.cursor(g, screen, (int) c.cursorX, (int) c.cursorY);
+			if (screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> inventory) Gfx.inventoryHints(g, c, inventory);
 		}
 		if (c != P1 && c.hadPad && c.pad == null) Gfx.reconnect(g, c, window.getGuiScaledWidth(), window.getGuiScaledHeight());
 	}
@@ -432,8 +439,80 @@ public final class Split {
 		Settings.cycleHudLift();
 	}
 
+	public static Component swapLabel() {
+		int n = EXTRAS.size() + 1;
+		return Component.literal(n != 2 ? "Rotate views" : Settings.vertical() ? "Swap left / right" : "Swap top / bottom");
+	}
+
+	/** runTick, as player 1: pause the game if player 1 would, or (with "Pause everyone") if anyone has their pause menu open. */
+	public static boolean pausing(boolean player1) {
+		if (!active()) return player1;
+		if (!Settings.pauseEveryone()) return false; // one player's pause menu mustn't freeze the others
+		if (player1) return true;
+		for (Ctx c : EXTRAS) if (c.storedGui().isPausing()) return true;
+		return false;
+	}
+
+	/** A world is opening: player 1's skin choice applies to it. */
+	public static void prepareHostSkin() {
+		Skins.prepare(Profile.get(p1Name()));
+	}
+
+	/** The pause menu's way in to every splitscreen option. */
+	public static net.minecraft.client.gui.components.Button menuButton(net.minecraft.client.gui.screens.Screen parent) {
+		return net.minecraft.client.gui.components.Button.builder(Component.literal("Splitscreen..."),
+			b -> Minecraft.getInstance().gui.setScreen(new SplitscreenScreen(parent))).width(204).build();
+	}
+
+	/** Pause menu button: move every player's view along one place. */
+	public static void swapViews() {
+		run(P1, Settings::rotateViews);
+	}
+
+	// ---- who player 1 is ----
+
+	/**
+	 * Who player 1 plays as in worlds this game hosts: one of the local profiles (someone else in the house
+	 * playing on their own), or null for the signed-in account. Servers always get the account, since they
+	 * check it with Mojang. Set on the title screen.
+	 */
+	public static @Nullable String p1Local() {
+		String name = Settings.get("player1", "");
+		return name.isEmpty() ? null : name;
+	}
+
+	/** Player 1's name right now. Call as player 1. */
+	static String p1Name() {
+		String local = p1Local();
+		return local != null ? local : Minecraft.getInstance().getUser().getName();
+	}
+
+	static void setP1Local(@Nullable String name) {
+		Settings.set("player1", name != null ? name : "");
+		Settings.save();
+		if (name != null) Skins.prepare(Profile.get(name)); // ready by the time a world opens
+	}
+
+	/** The world being hosted was opened as this local profile, or null. Read on the server thread. */
+	public static volatile @Nullable String hostingAs;
+
+	/** Title screen button: who's playing as player 1. */
+	public static net.minecraft.client.gui.components.Button whoButton(net.minecraft.client.gui.screens.Screen parent, int x, int y) {
+		Minecraft mc = Minecraft.getInstance();
+		String account = mc.getUser().getName();
+		Skins.prepare(Profile.get(p1Name()));
+		return net.minecraft.client.gui.components.Button.builder(Component.literal("Playing as: " + p1Name()), b -> mc.gui.setScreen(new ProfileScreen(
+			parent, Component.literal("Player 1: who's playing?"), 0, account, name -> true,
+			name -> {
+				setP1Local(name);
+				mc.gui.setScreen(parent);
+			},
+			() -> mc.gui.setScreen(parent)
+		))).bounds(x, y, 150, 20).build();
+	}
+
 	public static Component layoutLabel() {
-		return Component.literal("Splitscreen: " + (Settings.vertical() ? "Side by Side" : "Top / Bottom"));
+		return Component.literal("Layout: " + (Settings.vertical() ? "Side by Side" : "Top / Bottom"));
 	}
 
 	/** Pause menu button. Can be pressed from inside an extra player's context, so relayout from player 1's. */

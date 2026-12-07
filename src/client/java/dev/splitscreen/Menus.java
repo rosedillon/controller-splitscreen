@@ -217,15 +217,19 @@ final class Menus {
 		}
 		if (pad.pressed(Pad.X)) click(c, screen, InputConstants.MOUSE_BUTTON_RIGHT, 0); // half a stack, or place one
 		if (pad.pressed(Pad.Y)) click(c, screen, InputConstants.MOUSE_BUTTON_LEFT, InputConstants.MOD_SHIFT); // quick move
-		if (pad.pressed(Pad.RT)) { // drop the item under the highlight
-			int drop = InputConstants.getKey(Minecraft.getInstance().options.keyDrop.saveString()).getValue();
-			screen.keyPressed(new KeyEvent(drop, 0, 0));
-		}
-		if (screen instanceof CreativeModeInventoryScreen creative && (pad.pressed(Pad.LB) || pad.pressed(Pad.RB))) {
+		boolean creative = screen instanceof CreativeModeInventoryScreen;
+		if (pad.pressed(Pad.RT)) drop(screen, 0); // one of the item under the highlight
+		if (pad.pressed(Pad.RB) && !creative) drop(screen, InputConstants.MOD_CONTROL); // the whole stack, like Ctrl+Q
+		if (creative && (pad.pressed(Pad.LB) || pad.pressed(Pad.RB))) {
 			List<CreativeModeTab> tabs = CreativeModeTabs.tabs();
 			int i = tabs.indexOf(CreativeScreenInvoker.ss$selectedTab());
-			((CreativeScreenInvoker) creative).ss$selectTab(tabs.get(Math.floorMod(i + (pad.pressed(Pad.RB) ? 1 : -1), tabs.size())));
+			((CreativeScreenInvoker) screen).ss$selectTab(tabs.get(Math.floorMod(i + (pad.pressed(Pad.RB) ? 1 : -1), tabs.size())));
 		}
+	}
+
+	private static void drop(Screen screen, int mods) {
+		int key = InputConstants.getKey(Minecraft.getInstance().options.keyDrop.saveString()).getValue();
+		screen.keyPressed(new KeyEvent(key, 0, mods));
 	}
 
 	private static void moveTo(Ctx c, Screen screen, int[] p) {

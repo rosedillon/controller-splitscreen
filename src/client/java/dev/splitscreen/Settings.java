@@ -76,6 +76,31 @@ final class Settings {
 		save();
 	}
 
+	/** How many places the views are turned round from the usual order (player 1 top / left). */
+	static int viewRotation() {
+		try {
+			return Math.max(0, Integer.parseInt(get("viewRotation", "0")));
+		} catch (NumberFormatException e) {
+			return 0;
+		}
+	}
+
+	static void rotateViews() {
+		set("viewRotation", String.valueOf((viewRotation() + 1) % 12)); // 12: a multiple of 2, 3 and 4 players
+		save();
+		Split.relayout();
+	}
+
+	/** Anyone opening their pause menu pauses the whole game, for everyone. */
+	static boolean pauseEveryone() {
+		return Boolean.parseBoolean(get("pauseEveryone", "true"));
+	}
+
+	static void setPauseEveryone(boolean on) {
+		set("pauseEveryone", String.valueOf(on));
+		save();
+	}
+
 	/** Side by side (true) or top and bottom. */
 	static boolean vertical() {
 		return "vertical".equals(get("layout", "horizontal"));

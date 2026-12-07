@@ -104,9 +104,9 @@ abstract class MinecraftMixin {
 		}
 	}
 
-	// One player opening the pause menu must not freeze everyone else.
+	// One player's pause menu pauses everyone with "Pause everyone" on, and no one otherwise.
 	@WrapOperation(method = "runTick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Gui;isPausing()Z"))
 	private boolean ss$pause(Gui gui, Operation<Boolean> original) {
-		return !Split.active() && original.call(gui);
+		return Split.pausing(original.call(gui));
 	}
 }

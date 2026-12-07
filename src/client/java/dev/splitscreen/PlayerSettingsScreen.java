@@ -63,7 +63,14 @@ final class PlayerSettingsScreen extends OptionsSubScreen {
 			p.toggleSprint = v;
 			this.c.sprintToggled = false; // start from "not sprinting" either way
 		});
-		this.list.addSmall(sprint, null);
+		CycleButton<Boolean> sneak = CycleButton.onOffBuilder(p.toggleSneak).create(Component.literal("Toggle sneak"), (b, v) -> {
+			p.toggleSneak = v;
+			this.c.sneakToggled = false;
+		});
+		this.list.addSmall(sprint, sneak);
+		Button skin = Button.builder(Component.literal("Skin and cape..."), b -> this.minecraft.gui.setScreen(new LookScreen(this, this.p))).build();
+		skin.active = this.p != Profile.DEFAULT;
+		this.list.addBig(skin);
 
 		if (this.c == Split.current()) {
 			this.list.addHeader(Component.literal("View"));

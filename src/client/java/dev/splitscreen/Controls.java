@@ -26,7 +26,7 @@ final class Controls {
 	/** In-game actions a player can rebind. Menu controls stay fixed. */
 	enum Bind {
 		JUMP("Jump", Pad.A), ATTACK("Attack / Mine", Pad.RT), USE("Use / Place", Pad.LT), SPRINT("Sprint", Pad.L3),
-		SNEAK("Sneak (toggle)", Pad.R3), DROP("Drop item", Pad.B), INVENTORY("Inventory", Pad.Y), SWAP_HANDS("Swap offhand", Pad.X),
+		SNEAK("Sneak", Pad.R3), DROP("Drop item", Pad.B), INVENTORY("Inventory", Pad.Y), SWAP_HANDS("Swap offhand", Pad.X),
 		PERSPECTIVE("Camera", Pad.UP), PICK_BLOCK("Pick block", Pad.RIGHT), CHAT("Chat", Pad.LEFT), PLAYER_LIST("Player list", Pad.BACK),
 		HOTBAR_LEFT("Hotbar left", Pad.LB), HOTBAR_RIGHT("Hotbar right", Pad.RB), PAUSE("Pause", Pad.START), RADIAL("Quick wheel", Pad.DOWN);
 
@@ -82,7 +82,8 @@ final class Controls {
 		// "Back to Game" is pressed with A: don't let that same press jump (or attack/use) on the way out.
 		if (c.fromMenu && !pad.down(jump) && !pad.down(attack) && !pad.down(use)) c.fromMenu = false;
 		boolean live = !c.fromMenu;
-		if (pad.pressed(p.bind(Bind.SNEAK))) c.sneakToggled = !c.sneakToggled;
+		if (!p.toggleSneak) c.sneakToggled = pad.down(p.bind(Bind.SNEAK)); // hold to sneak
+		else if (pad.pressed(p.bind(Bind.SNEAK))) c.sneakToggled = !c.sneakToggled;
 		hold(c, 0, o.keyJump, live && pad.down(jump));
 		hold(c, 1, o.keyAttack, live && pad.down(attack));
 		hold(c, 2, o.keyUse, live && pad.down(use));

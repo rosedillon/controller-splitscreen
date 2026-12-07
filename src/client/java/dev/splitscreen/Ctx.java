@@ -139,6 +139,11 @@ public final class Ctx {
 		return this.player;
 	}
 
+	/** This player's GUI while it is not current (extra players only). */
+	Gui storedGui() {
+		return this.gui;
+	}
+
 	/** This player's renderer while it is not current (extra players only). */
 	GameRenderer storedRenderer() {
 		return this.gameRenderer;

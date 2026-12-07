@@ -8,4 +8,5 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 public interface ContainerScreenAccessor {
 	@Accessor("leftPos") int ss$leftPos();
 	@Accessor("topPos") int ss$topPos();
+	@Accessor("imageHeight") int ss$imageHeight();
 }

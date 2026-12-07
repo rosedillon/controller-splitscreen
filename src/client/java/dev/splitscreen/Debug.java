@@ -33,6 +33,7 @@ final class Debug {
 		if (!inWorld) {
 			if (screen instanceof AccessibilityOnboardingScreen) mc.gui.setScreen(new TitleScreen());
 			else if (screen instanceof TitleScreen) {
+				Split.setP1Local("Guest"); // player 1 hosts as a local profile, not the account
 				if (mc.getLevelSource().levelExists(WORLD)) mc.createWorldOpenFlows().openWorld(WORLD, () -> {});
 				else CreateWorldScreen.openFresh(mc, () -> {});
 			} else if (screen instanceof CreateWorldScreen create) {
@@ -55,10 +56,25 @@ final class Debug {
 		switch (++ticks) {
 			case 20 -> Split.debugJoin(null); // player 2 gets the profile picker
 			case 60 -> shot("1-profile-picker");
-			case 70 -> Split.connect(Split.debugPlayer(0), Profile.create("Player2"));
+			case 70 -> {
+				// Looks: player 2 wears a picture and the Migrator cape, player 1 (Guest) the Cherry Blossom cape.
+				Profile p2 = Profile.create("Player2");
+				p2.skinFrom = Profile.SKIN_FILE;
+				p2.skinFile = "test-skin.png";
+				p2.cape = Looks.CAPES.getFirst().hash();
+				p2.save();
+				Profile guest = Profile.get("Guest");
+				guest.cape = Looks.CAPES.get(2).hash();
+				guest.save();
+				Split.connect(Split.debugPlayer(0), p2);
+			}
 			case 150 -> { // a virtual controller for player 2, driven by the taps below
 				pad = Pad.virtual(-99);
 				Split.assign(Split.debugPlayer(0), pad);
+			}
+			case 152 -> { // from behind, to see both players' skins and capes
+				mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+				as(0, () -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK));
 			}
 			case 155 -> Stress.command("title Player2 actionbar \"only player 2\"");
 			case 160 -> {
@@ -70,12 +86,21 @@ final class Debug {
 				var server = mc.getSingleplayerServer().getPlayerList().getPlayerByName("Player2");
 				Split.LOG.info("debug: render distance player 1 {} player 2 {} (server has player 2 at {})",
 					mc.options.renderDistance().get(), Split.call(Split.debugPlayer(0), () -> mc.options.renderDistance().get()), server == null ? -1 : server.requestedViewDistance());
+				var host = mc.getSingleplayerServer().getPlayerList().getPlayerByName("Guest");
+				if (host != null && mc.getSingleplayerServer().isSingleplayerOwner(host.nameAndId())) Split.LOG.info("debug: player 1 is hosting as Guest");
+				else Split.LOG.error("debug: player 1 isn't hosting as Guest (server has {})", mc.getSingleplayerServer().getPlayerList().getPlayers());
 				if (ok) Split.LOG.info("debug: action bar went to player 2 only");
 				else Split.LOG.error("debug: action bar went to the wrong view: player 1 {} player 2 {}", p1, p2[0]);
 			}
-			case 165 -> tap(Pad.START); // pause menu
+			case 165 -> {
+				mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+				tap(Pad.START); // pause menu
+			}
 			case 170, 174 -> tap(Pad.DOWN); // move the focus down twice
-			case 185 -> shot("3-pause-menu-focus");
+			case 185 -> {
+				shot("3-pause-menu-focus");
+				Split.LOG.info("debug: player 2 paused, so everyone is paused: {}", mc.isPaused());
+			}
 			case 190 -> {
 				tap(Pad.B); // back to the game
 				mc.gui.setScreen(new ControllersScreen(null));
@@ -114,14 +139,26 @@ final class Debug {
 			case 450 -> shot("9-three-players-side-by-side");
 			case 460 -> Split.debugJoin("Player4");
 			case 570 -> shot("10-four-players");
+			case 572 -> Split.swapViews();
+			case 576 -> shot("10b-four-players-rotated");
+			case 578 -> {
+				Settings.set("viewRotation", "0");
+				Split.relayout();
+			}
 			case 580 -> as(0, () -> mc.disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE)); // player 2 quits from their pause menu
 			case 610 -> {
 				Split.LOG.info("debug: after player 2 left: player 1 still in world={} players={}", mc.level != null, Split.all().size());
 				shot("11-player-2-left");
 			}
 			case 620 -> Split.toggleLayout(); // put the setting back
+			case 625 -> mc.gui.setScreen(new LookScreen(null, Profile.get("Guest")));
+			case 635 -> shot("12-skin-and-cape");
+			case 638 -> mc.gui.setScreen(new SplitscreenScreen(null));
+			case 645 -> shot("13-splitscreen-menu");
+			case 648 -> mc.gui.setScreen(null);
 			case 650 -> {
 				Split.LOG.info("debug: done {} sounds: {} duplicates dropped, {} moved to another player", Split.debugDescribe(), Audio.dropped, Audio.moved);
+				Split.setP1Local(null);
 				if (!"stay".equals(MODE)) mc.stop();
 			}
 			default -> {}
