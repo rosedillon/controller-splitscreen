@@ -30,5 +30,9 @@ abstract class PauseScreenMixin extends Screen {
 		}).bounds(4, 4, 150, 20).build());
 		this.addRenderableWidget(Split.controllersButton(this, 4, 28));
 		this.addRenderableWidget(Split.settingsButton(this, 4, 52));
+		this.addRenderableWidget(Button.builder(Split.hudLiftLabel(), b -> {
+			Split.cycleHudLift();
+			b.setMessage(Split.hudLiftLabel());
+		}).bounds(4, 76, 150, 20).build());
 	}
 }

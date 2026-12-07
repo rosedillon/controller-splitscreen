@@ -47,6 +47,35 @@ final class Settings {
 		}
 	}
 
+	private static final int[] HUD_LIFTS = {0, 2, 4, 6, 8, 10};
+	private static int hudLift = -1;
+
+	/** How far the bottom of the HUD is raised, in percent of the screen's height, for TVs that crop the edges. */
+	static int hudLiftPercent() {
+		if (hudLift < 0) {
+			try {
+				hudLift = Math.clamp(Integer.parseInt(get("hudLift", "0")), 0, 25);
+			} catch (NumberFormatException e) {
+				hudLift = 0;
+			}
+		}
+		return hudLift;
+	}
+
+	/** The next step: 0, 2, 4, 6, 8, 10% and round again. */
+	static void cycleHudLift() {
+		int now = hudLiftPercent(), next = HUD_LIFTS[0];
+		for (int step : HUD_LIFTS) {
+			if (step > now) {
+				next = step;
+				break;
+			}
+		}
+		hudLift = next;
+		set("hudLift", String.valueOf(next));
+		save();
+	}
+
 	/** Side by side (true) or top and bottom. */
 	static boolean vertical() {
 		return "vertical".equals(get("layout", "horizontal"));

@@ -118,6 +118,11 @@ public final class Split {
 		return null;
 	}
 
+	/** A connection one of the extra players made (not player 1's). */
+	public static boolean isExtraConnection(@Nullable Connection connection) {
+		return connection != null && OURS.contains(connection);
+	}
+
 	// ---- input ----
 
 	public static float @Nullable [] analogMove() {
@@ -271,12 +276,21 @@ public final class Split {
 		return true;
 	}
 
-	/** Connect a new player to player 1's world as the profile they picked. */
+	/** Connect a new player to player 1's world as the profile they picked, once their skin is looked up (see Skins). */
 	static void connect(Ctx c, Profile profile) {
 		Minecraft mc = Minecraft.getInstance();
+		if (mc.getSingleplayerServer() == null || !EXTRAS.contains(c) || c.connection != null || c.profile != null) return;
+		c.profile = profile; // claims the name while the lookup runs
+		run(c, () -> mc.gui.setScreen(new GenericMessageScreen(Component.literal("Looking up " + profile.name + "'s skin..."))));
+		Skins.fetch(profile.name).thenRunAsync(() -> {
+			if (EXTRAS.contains(c) && c.profile == profile) connectNow(c, profile); // unless they left meanwhile
+		}, mc);
+	}
+
+	private static void connectNow(Ctx c, Profile profile) {
+		Minecraft mc = Minecraft.getInstance();
 		IntegratedServer server = mc.getSingleplayerServer();
-		if (server == null || !EXTRAS.contains(c) || c.connection != null) return;
-		c.profile = profile;
+		if (server == null || c.connection != null) return;
 		SocketAddress address = server.getConnection().startMemoryChannel();
 		Connection connection = Connection.connectToLocalServer(address);
 		OURS.add(connection);
@@ -360,8 +374,7 @@ public final class Split {
 		} else if (c.keyboard != null) {
 			c.keyboard.draw(g, c, screen);
 		} else if (c.cursorOn) {
-			int x = (int) c.cursorX, y = (int) c.cursorY;
-			Gfx.cursor(g, x, y, screen.getChildAt(x, y).isPresent());
+			Gfx.cursor(g, screen, (int) c.cursorX, (int) c.cursorY);
 		}
 		if (c != P1 && c.hadPad && c.pad == null) Gfx.reconnect(g, c, window.getGuiScaledWidth(), window.getGuiScaledHeight());
 	}
@@ -395,6 +408,28 @@ public final class Split {
 	public static net.minecraft.client.gui.components.Button settingsButton(net.minecraft.client.gui.screens.Screen parent, int x, int y) {
 		return net.minecraft.client.gui.components.Button.builder(Component.literal("My controller settings..."), b -> Minecraft.getInstance().gui.setScreen(new PlayerSettingsScreen(parent, current)))
 			.bounds(x, y, 150, 20).build();
+	}
+
+	/**
+	 * GUI pixels to raise the bottom of the current player's HUD by. Only views along the bottom edge of
+	 * the window: in top / bottom splitscreen, the top player's hotbar is mid-screen, away from the TV's edge.
+	 */
+	public static int hudLift() {
+		int percent = Settings.hudLiftPercent();
+		if (percent == 0) return 0;
+		var window = Minecraft.getInstance().getWindow();
+		if (view != null && view.y() + view.h() < realH) return 0;
+		int windowH = view != null ? realH : window.getHeight(); // the whole TV's height, in real pixels
+		int scale = view != null ? view.guiScale() : window.getGuiScale();
+		return Math.round(windowH * percent / 100F / Math.max(1, scale));
+	}
+
+	public static Component hudLiftLabel() {
+		return Component.literal("HUD height: " + (Settings.hudLiftPercent() == 0 ? "Normal" : "+" + Settings.hudLiftPercent() + "%"));
+	}
+
+	public static void cycleHudLift() {
+		Settings.cycleHudLift();
 	}
 
 	public static Component layoutLabel() {
