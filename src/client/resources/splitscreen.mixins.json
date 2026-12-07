@@ -19,6 +19,7 @@
 		"MinecraftAccessor",
 		"MinecraftMixin",
 		"MouseHandlerMixin",
+		"NotEnoughAnimationsMixin",
 		"OptionInstanceAccessor",
 		"OptionsMixin",
 		"PacketProcessorMixin",

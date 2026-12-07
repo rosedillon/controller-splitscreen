@@ -74,7 +74,7 @@ public final class Gfx {
 		Pad spare = c == Split.P1 ? Split.joinablePad() : null;
 		if (spare != null) {
 			Component hint = Component.literal("Press ").append(button(Pad.START, spare.iconStyle())).append(" to join");
-			int w = font.width(hint), x = mc.getWindow().getGuiScaledWidth() - w - 6, y = mc.getWindow().getGuiScaledHeight() - 16;
+			int w = font.width(hint), x = mc.getWindow().getGuiScaledWidth() - w - 6, y = mc.getWindow().getGuiScaledHeight() - 16 - Split.hudLift(); // up with the hotbar, clear of the TV's edge
 			g.fill(x - 3, y - 2, x + w + 3, y + 12, 0x90000000);
 			g.text(font, hint, x, y, 0xFFFFFFFF);
 		}

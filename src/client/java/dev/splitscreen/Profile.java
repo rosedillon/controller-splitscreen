@@ -24,11 +24,15 @@ public final class Profile {
 
 	private Profile(String name) {
 		this.name = name;
-		this.sensitivity = Float.parseFloat(get("sensitivity", "1"));
+		// A damaged or hand-edited config falls back to defaults instead of crashing the game.
+		this.sensitivity = Math.clamp(number("sensitivity", 1F), 0.25F, 3F);
 		this.invertY = Boolean.parseBoolean(get("invertY", "false"));
 		this.rumble = Boolean.parseBoolean(get("rumble", "true"));
-		this.icons = Integer.parseInt(get("icons", "-1"));
-		for (Controls.Bind b : Controls.Bind.values()) this.binds[b.ordinal()] = Integer.parseInt(get("bind." + b.name(), String.valueOf(b.button)));
+		this.icons = Math.clamp((int) number("icons", -1), -1, 9);
+		for (Controls.Bind b : Controls.Bind.values()) {
+			int button = (int) number("bind." + b.name(), b.button);
+			this.binds[b.ordinal()] = button >= 0 && button <= Pad.RT ? button : b.button;
+		}
 		for (String key : ViewOptions.KEYS) {
 			String v = get("view." + key, "");
 			if (!v.isEmpty()) this.view.put(key, v);
@@ -84,6 +88,14 @@ public final class Profile {
 		for (Controls.Bind b : Controls.Bind.values()) set("bind." + b.name(), String.valueOf(bind(b)));
 		this.view.forEach((k, v) -> set("view." + k, v));
 		Settings.save();
+	}
+
+	private float number(String key, float fallback) {
+		try {
+			return Float.parseFloat(get(key, String.valueOf(fallback)));
+		} catch (NumberFormatException e) {
+			return fallback;
+		}
 	}
 
 	private String get(String key, String fallback) {

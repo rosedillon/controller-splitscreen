@@ -73,7 +73,6 @@ public final class Split {
 		return all;
 	}
 
-	/** Run r with c as the current player. Safe to nest in any order. */
 	/** run() for a value. */
 	static <T> T call(Ctx c, java.util.function.Supplier<T> s) {
 		List<T> out = new ArrayList<>(1);
@@ -81,6 +80,7 @@ public final class Split {
 		return out.getFirst();
 	}
 
+	/** Run r with c as the current player. Safe to nest in any order. */
 	public static void run(Ctx c, Runnable r) {
 		Ctx prev = current;
 		if (c == prev) {

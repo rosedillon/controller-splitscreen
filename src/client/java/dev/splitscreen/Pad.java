@@ -6,6 +6,7 @@ import org.lwjgl.sdl.SDLGamepad;
 import org.lwjgl.sdl.SDLHints;
 import org.lwjgl.sdl.SDLInit;
 import org.lwjgl.sdl.SDLJoystick;
+import org.lwjgl.sdl.SDLStdinc;
 
 /** One SDL gamepad. Button/axis layout follows Controllable's SDL3Controller (MIT, MrCrayfish). */
 public final class Pad {
@@ -100,13 +101,17 @@ public final class Pad {
 			SDLGamepad.SDL_CloseGamepad(p.handle);
 			return true;
 		});
-		var ids = SDLJoystick.SDL_GetJoysticks();
+		var ids = SDLJoystick.SDL_GetJoysticks(); // SDL's own copy: ours to free, every poll
 		if (ids != null) {
-			for (int i = 0; i < ids.remaining(); i++) {
-				int id = ids.get(i);
-				if (!SDLGamepad.SDL_IsGamepad(id) || PADS.stream().anyMatch(p -> p.id == id)) continue;
-				long h = SDLGamepad.SDL_OpenGamepad(id);
-				if (h != 0) PADS.add(new Pad(id, h));
+			try {
+				for (int i = 0; i < ids.remaining(); i++) {
+					int id = ids.get(i);
+					if (!SDLGamepad.SDL_IsGamepad(id) || PADS.stream().anyMatch(p -> p.id == id)) continue;
+					long h = SDLGamepad.SDL_OpenGamepad(id);
+					if (h != 0) PADS.add(new Pad(id, h));
+				}
+			} finally {
+				SDLStdinc.SDL_free(ids);
 			}
 		}
 		for (Pad p : PADS) p.latch();
