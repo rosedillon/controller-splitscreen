@@ -1,0 +1,84 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+loom {
+	splitEnvironmentSourceSets()
+
+	mods {
+		"splitscreen" {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+		}
+	}
+}
+
+dependencies {
+	// To change the versions see the gradle.properties file
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+
+	// Only the resource loader, bundled in the jar, so the mod's textures and font load without Fabric API installed.
+	["fabric-api-base", "fabric-resource-loader-v1"].each {
+		def module = fabricApi.module(it, project.fabric_api_version)
+		implementation module
+		include module
+	}
+
+}
+
+processResources {
+	def version = project.version
+	inputs.property "version", version
+
+	filesMatching("fabric.mod.json") {
+		expand "version": version
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+}
+
+java {
+	// Loom will automatically attach sourcesJar to a RemapSourcesJar task and to the "build" task
+	// if it is present.
+	// If you remove this line, sources will not be generated.
+	withSourcesJar()
+
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}
+
+jar {
+	def projectName = project.name
+	inputs.property "projectName", projectName
+
+	from("LICENSE") {
+		rename { "${it}_$projectName"}
+	}
+}
+
+loom {
+	runs {
+		splitscreenTest {
+			client()
+			name = "Splitscreen Test"
+			vmArg "-Dsplitscreen.debug=true"
+			runDir "run"
+		}
+		splitscreenStress {
+			client()
+			name = "Splitscreen Stress Test"
+			vmArg "-Dsplitscreen.debug=stress"
+			runDir "run"
+		}
+		splitscreenLeak {
+			client()
+			name = "Splitscreen Leak Check"
+			vmArg "-Dsplitscreen.debug=stress"
+			vmArg "-Dsplitscreen.stressLeakOnly=true"
+			runDir "run"
+		}
+	}
+}

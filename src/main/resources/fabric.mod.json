@@ -1,0 +1,17 @@
+{
+	"schemaVersion": 1,
+	"id": "splitscreen",
+	"version": "${version}",
+	"name": "Controller Splitscreen",
+	"description": "Controller support and single-window local splitscreen.",
+	"authors": ["Dillon Rose"],
+	"environment": "client",
+	"mixins": [
+		{ "config": "splitscreen.mixins.json", "environment": "client" }
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.3",
+		"java": ">=25"
+	}
+}

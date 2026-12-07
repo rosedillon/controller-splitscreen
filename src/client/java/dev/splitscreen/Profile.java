@@ -1,0 +1,96 @@
+package dev.splitscreen;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * A local player's name and controller settings. The name decides the player's UUID on the world
+ * they join, so the same profile always gets the same inventory back in that world.
+ */
+public final class Profile {
+	/** Settings for a player who hasn't picked a profile yet. Never saved. */
+	static final Profile DEFAULT = new Profile("");
+	private static final Map<String, Profile> CACHE = new HashMap<>();
+
+	public final String name;
+	float sensitivity;
+	boolean invertY, rumble;
+	int icons; // row in Controllable's buttons.png, or -1 to match the controller
+	final int[] binds = new int[Controls.Bind.values().length];
+	/** ViewOptions values by key, as text. */
+	final Map<String, String> view = new HashMap<>();
+
+	private Profile(String name) {
+		this.name = name;
+		this.sensitivity = Float.parseFloat(get("sensitivity", "1"));
+		this.invertY = Boolean.parseBoolean(get("invertY", "false"));
+		this.rumble = Boolean.parseBoolean(get("rumble", "true"));
+		this.icons = Integer.parseInt(get("icons", "-1"));
+		for (Controls.Bind b : Controls.Bind.values()) this.binds[b.ordinal()] = Integer.parseInt(get("bind." + b.name(), String.valueOf(b.button)));
+		for (String key : ViewOptions.KEYS) {
+			String v = get("view." + key, "");
+			if (!v.isEmpty()) this.view.put(key, v);
+		}
+	}
+
+	static Profile get(String name) {
+		return CACHE.computeIfAbsent(name, Profile::new);
+	}
+
+	/** Profiles made for extra players, oldest first. */
+	static List<String> names() {
+		String list = Settings.get("profiles", "");
+		return list.isEmpty() ? List.of() : List.of(list.split(","));
+	}
+
+	/** Also what the server accepts as a player name. */
+	static boolean validName(String name) {
+		return name.matches("[A-Za-z0-9_]{3,16}");
+	}
+
+	static Profile create(String name) {
+		List<String> names = new ArrayList<>(names());
+		if (!names.contains(name)) names.add(name);
+		Settings.set("profiles", String.join(",", names));
+		Profile p = get(name);
+		p.save();
+		return p;
+	}
+
+	int bind(Controls.Bind b) {
+		return this.binds[b.ordinal()];
+	}
+
+	/** Bind a button, handing the action that had it this one's old button, so every action keeps exactly one. */
+	void setBind(Controls.Bind b, int button) {
+		for (Controls.Bind other : Controls.Bind.values()) if (bind(other) == button) this.binds[other.ordinal()] = bind(b);
+		this.binds[b.ordinal()] = button;
+		save();
+	}
+
+	void resetBinds() {
+		for (Controls.Bind b : Controls.Bind.values()) this.binds[b.ordinal()] = b.button;
+		save();
+	}
+
+	void save() {
+		if (this == DEFAULT) return;
+		set("sensitivity", String.valueOf(this.sensitivity));
+		set("invertY", String.valueOf(this.invertY));
+		set("rumble", String.valueOf(this.rumble));
+		set("icons", String.valueOf(this.icons));
+		for (Controls.Bind b : Controls.Bind.values()) set("bind." + b.name(), String.valueOf(bind(b)));
+		this.view.forEach((k, v) -> set("view." + k, v));
+		Settings.save();
+	}
+
+	private String get(String key, String fallback) {
+		return Settings.get("profile." + this.name + "." + key, fallback);
+	}
+
+	private void set(String key, String value) {
+		Settings.set("profile." + this.name + "." + key, value);
+	}
+}

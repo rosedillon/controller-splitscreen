@@ -1,0 +1,172 @@
+package dev.splitscreen;
+
+import dev.splitscreen.mixin.KeyMappingAccessor;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Options;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.world.entity.player.Inventory;
+
+/**
+ * Turns one player's gamepad into key presses, analog movement, camera turns and a menu cursor.
+ * Bindings drive the player's KeyMappings, so vanilla handles the actual gameplay; Split swaps the
+ * KeyMapping state per player, so every pad only ever touches its own player.
+ */
+final class Controls {
+	private static final float LOOK_SPEED = 30F; // Entity.turn units per tick at full tilt (x0.15 = degrees)
+	/** The bindings hold() presses, by padHeld slot. */
+	private static final java.util.List<java.util.function.Function<Options, KeyMapping>> HELD = java.util.List.of(
+		x -> x.keyJump, x -> x.keyAttack, x -> x.keyUse, x -> x.keySprint, x -> x.keyUp,
+		x -> x.keyDown, x -> x.keyLeft, x -> x.keyRight, x -> x.keyShift, x -> x.keyPlayerList
+	);
+
+	private Controls() {}
+
+	/** In-game actions a player can rebind. Menu controls stay fixed. */
+	enum Bind {
+		JUMP("Jump", Pad.A), ATTACK("Attack / Mine", Pad.RT), USE("Use / Place", Pad.LT), SPRINT("Sprint", Pad.L3),
+		SNEAK("Sneak (toggle)", Pad.R3), DROP("Drop item", Pad.B), INVENTORY("Inventory", Pad.Y), SWAP_HANDS("Swap offhand", Pad.X),
+		PERSPECTIVE("Camera", Pad.UP), PICK_BLOCK("Pick block", Pad.RIGHT), CHAT("Chat", Pad.LEFT), PLAYER_LIST("Player list", Pad.BACK),
+		HOTBAR_LEFT("Hotbar left", Pad.LB), HOTBAR_RIGHT("Hotbar right", Pad.RB), PAUSE("Pause", Pad.START), RADIAL("Quick wheel", Pad.DOWN);
+
+		final String label;
+		final int button;
+
+		Bind(String label, int button) {
+			this.label = label;
+			this.button = button;
+		}
+	}
+
+	/** Once per client tick, with c current. */
+	static void tick(Ctx c) {
+		Pad pad = c.pad;
+		Minecraft mc = Minecraft.getInstance();
+		Options o = mc.options;
+		if (pad == null) { // unplugged: let go of everything so the player stops where they are
+			c.radial = null;
+			for (int i = 0; i < HELD.size(); i++) hold(c, i, HELD.get(i).apply(o), false);
+			return;
+		}
+		c.hadPad = true;
+		Screen screen = mc.gui.screen();
+		if (screen != null) {
+			java.util.Arrays.fill(c.padHeld, false); // setScreen already released every KeyMapping
+			c.fromMenu = true;
+			c.radial = null;
+			Menus.tick(c, pad, screen);
+			return;
+		}
+		c.navScreen = null;
+		c.keyboard = null;
+		c.cursorOn = false;
+		c.wasHoldingLeft = false;
+		if (mc.player == null) {
+			c.sneakToggled = false;
+			return;
+		}
+		Profile p = c.profile();
+		if (c.radial != null) {
+			for (int i = 0; i < HELD.size(); i++) if (i != 8) hold(c, i, HELD.get(i).apply(o), false); // keep sneaking if they were
+			c.radial.tick(c, pad);
+			return;
+		}
+		if (pad.pressed(p.bind(Bind.RADIAL))) {
+			c.radial = new Radial();
+			return;
+		}
+
+		int jump = p.bind(Bind.JUMP), attack = p.bind(Bind.ATTACK), use = p.bind(Bind.USE);
+		// "Back to Game" is pressed with A: don't let that same press jump (or attack/use) on the way out.
+		if (c.fromMenu && !pad.down(jump) && !pad.down(attack) && !pad.down(use)) c.fromMenu = false;
+		boolean live = !c.fromMenu;
+		if (pad.pressed(p.bind(Bind.SNEAK))) c.sneakToggled = !c.sneakToggled;
+		hold(c, 0, o.keyJump, live && pad.down(jump));
+		hold(c, 1, o.keyAttack, live && pad.down(attack));
+		hold(c, 2, o.keyUse, live && pad.down(use));
+		hold(c, 3, o.keySprint, pad.down(p.bind(Bind.SPRINT)) || (mc.player.isSprinting() && pad.ly() < -0.5F));
+		hold(c, 4, o.keyUp, pad.ly() < -0.5F);
+		hold(c, 5, o.keyDown, pad.ly() > 0.5F);
+		hold(c, 6, o.keyLeft, pad.lx() < -0.5F);
+		hold(c, 7, o.keyRight, pad.lx() > 0.5F);
+		hold(c, 8, o.keyShift, c.sneakToggled);
+		hold(c, 9, o.keyPlayerList, pad.down(p.bind(Bind.PLAYER_LIST)));
+		if (pad.pressed(p.bind(Bind.DROP))) click(o.keyDrop);
+		if (pad.pressed(p.bind(Bind.INVENTORY))) click(o.keyInventory);
+		if (pad.pressed(p.bind(Bind.SWAP_HANDS))) click(o.keySwapOffhand);
+		if (pad.pressed(p.bind(Bind.PERSPECTIVE))) click(o.keyTogglePerspective);
+		if (pad.pressed(p.bind(Bind.PICK_BLOCK))) click(o.keyPickItem);
+		if (pad.pressed(p.bind(Bind.CHAT))) click(o.keyChat);
+		if (pad.pressed(p.bind(Bind.HOTBAR_LEFT))) scrollHotbar(mc, -1);
+		if (pad.pressed(p.bind(Bind.HOTBAR_RIGHT))) scrollHotbar(mc, 1);
+		if (pad.pressed(p.bind(Bind.PAUSE))) mc.pauseGame(false);
+
+		if (p.rumble) {
+			int hurt = mc.player.hurtTime;
+			if (hurt > c.lastHurt) pad.rumble(0.8F, 0.6F, 250);
+			c.lastHurt = hurt;
+			if (mc.gameMode != null && mc.gameMode.isDestroying()) pad.rumble(0.05F, 0.2F, 70); // a light buzz while mining
+		}
+	}
+
+	/** Every frame, with c current: camera and cursor need to be smooth, not 20 Hz. */
+	static void frame(Ctx c, DeltaTracker delta) {
+		Pad pad = c.pad;
+		if (pad == null) return;
+		Minecraft mc = Minecraft.getInstance();
+		float ticks = delta.getRealtimeDeltaTicks();
+		Screen screen = mc.gui.screen();
+		if (screen != null) {
+			if (c.keyboard != null) return;
+			Menus.moveCursor(c, pad, screen, ticks);
+			// Whole steps only: some screens treat any scroll amount as one notch.
+			c.scrollAcc += -pad.ry() * 0.5F * ticks;
+			int steps = (int) c.scrollAcc;
+			if (steps != 0) {
+				c.scrollAcc -= steps;
+				double[] at = Menus.scrollPoint(c, screen);
+				screen.mouseScrolled(at[0], at[1], 0, steps);
+			}
+			return;
+		}
+		if (c.radial != null) return; // the right stick is pointing at the wheel
+		if (mc.player != null && (pad.rx() != 0 || pad.ry() != 0)) {
+			Profile p = c.profile();
+			float speed = LOOK_SPEED * p.sensitivity * ticks;
+			mc.player.turn(curve(pad.rx()) * speed, curve(pad.ry()) * speed * (p.invertY ? -1 : 1));
+		}
+	}
+
+	/** Press or release a binding, without fighting a keyboard that holds the same one. */
+	private static void hold(Ctx c, int slot, KeyMapping key, boolean want) {
+		if (want == c.padHeld[slot]) return;
+		c.padHeld[slot] = want;
+		key.setDown(want);
+		if (want) click(key);
+	}
+
+	static void click(KeyMapping key) {
+		KeyMappingAccessor k = (KeyMappingAccessor) key;
+		k.ss$setClickCount(k.ss$clickCount() + 1);
+	}
+
+	private static void scrollHotbar(Minecraft mc, int dir) {
+		Inventory inv = mc.player.getInventory();
+		inv.setSelectedSlot(Math.floorMod(inv.getSelectedSlot() + dir, Inventory.getSelectionSize()));
+	}
+
+	/** Squared response: fine aim near the centre, full speed at the edge. */
+	private static float curve(float v) {
+		return v * Math.abs(v);
+	}
+
+	/** Analog walk speed for KeyboardInput: (left, forward), or null when the stick is centred. */
+	static float[] move(Ctx c) {
+		Pad pad = c.pad;
+		if (pad == null || Minecraft.getInstance().gui.screen() != null || (pad.lx() == 0 && pad.ly() == 0)) return null;
+		float left = -pad.lx(), forward = -pad.ly();
+		float length = (float) Math.sqrt(left * left + forward * forward);
+		return length > 1 ? new float[] {left / length, forward / length} : new float[] {left, forward}; // diagonals no faster than straight
+	}
+}
