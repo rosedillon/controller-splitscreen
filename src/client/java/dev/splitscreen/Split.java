@@ -631,6 +631,11 @@ public final class Split {
 		}
 	}
 
+	/** MinecraftMixin, once a frame has gone to the window: the trailer records it (Film). */
+	public static void presented() {
+		if (Film.ON) Film.frame();
+	}
+
 	/** What to present to the window this frame. */
 	public static @Nullable RenderTarget presentTarget() {
 		return active() ? composite : null;

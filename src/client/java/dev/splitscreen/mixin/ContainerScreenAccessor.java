@@ -12,5 +12,6 @@ public interface ContainerScreenAccessor {
 	@Accessor("leftPos") int ss$leftPos();
 	@Accessor("topPos") int ss$topPos();
 	@Accessor("imageHeight") int ss$imageHeight();
+	@Accessor("imageWidth") int ss$imageWidth();
 	@Invoker("slotClicked") void ss$slotClicked(@org.jspecify.annotations.Nullable Slot slot, int slotId, int button, ContainerInput input);
 }

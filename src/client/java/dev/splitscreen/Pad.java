@@ -35,15 +35,23 @@ public final class Pad {
 	private final float[] axes = new float[SDLGamepad.SDL_GAMEPAD_AXIS_COUNT];
 
 	private Pad(int id, long handle) {
+		this(id, handle, null);
+	}
+
+	private Pad(int id, long handle, @org.jspecify.annotations.Nullable String fixedName) {
 		this.id = id;
 		this.handle = handle;
-		String name = handle != 0 ? SDLGamepad.SDL_GetGamepadName(handle) : null;
+		String name = fixedName != null ? fixedName : handle != 0 ? SDLGamepad.SDL_GetGamepadName(handle) : null;
 		this.name = name != null ? name : handle != 0 ? "Controller" : "Test controller";
 		this.type = handle != 0 ? SDLGamepad.SDL_GetGamepadType(handle) : SDLGamepad.SDL_GAMEPAD_TYPE_XBOXONE;
 	}
 
 	static Pad virtual(int id) {
-		Pad pad = new Pad(id, 0);
+		return virtual(id, null);
+	}
+
+	static Pad virtual(int id, @org.jspecify.annotations.Nullable String name) {
+		Pad pad = new Pad(id, 0, name);
 		PADS.add(pad);
 		return pad;
 	}

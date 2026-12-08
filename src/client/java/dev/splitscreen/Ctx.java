@@ -73,6 +73,8 @@ public final class Ctx {
 	}
 	/** Open the next inventory straight into crafting (the quick wheel's Crafting). */
 	boolean craftNext;
+	/** Game tick the paper doll shows until (see Gfx.paperDoll). */
+	long dollUntil;
 	/** The quick wheel's last pick, where it opens next time. */
 	int lastRadial;
 	/** Per-player view options (extra players only; see ViewOptions). Swapped like everything below. */
@@ -141,6 +143,7 @@ public final class Ctx {
 		this.craftNext = false;
 		this.pointerMoving = false;
 		this.lastRadial = 0;
+		this.dollUntil = 0;
 		this.navScreen = null;
 		this.navDir = -2;
 		this.navHold = 0;

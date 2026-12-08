@@ -27,6 +27,8 @@ public final class Profile {
 	@Nullable String inWorldAs;
 	float sensitivity;
 	boolean invertY, rumble, toggleSprint, toggleSneak;
+	/** Button hints that change with what you're doing, and the little figure in the corner while sneaking or sprinting. */
+	boolean contextHints, paperDoll;
 	int icons; // row in Controllable's buttons.png, or -1 to match the controller
 	/** Where the skin comes from: SKIN_ACCOUNT, SKIN_BUILTIN, SKIN_FILE or SKIN_DEFAULT. */
 	String skinFrom;
@@ -53,6 +55,8 @@ public final class Profile {
 		this.rumble = Boolean.parseBoolean(get("rumble", "true"));
 		this.toggleSprint = Boolean.parseBoolean(get("toggleSprint", "false"));
 		this.toggleSneak = Boolean.parseBoolean(get("toggleSneak", "true"));
+		this.contextHints = Boolean.parseBoolean(get("contextHints", "true"));
+		this.paperDoll = Boolean.parseBoolean(get("paperDoll", "true"));
 		this.icons = Math.clamp((int) number("icons", -1), -1, 9);
 		this.skinFrom = get("skinFrom", SKIN_ACCOUNT);
 		this.skinAccount = get("skinAccount", "");
@@ -158,6 +162,8 @@ public final class Profile {
 		set("rumble", String.valueOf(this.rumble));
 		set("toggleSprint", String.valueOf(this.toggleSprint));
 		set("toggleSneak", String.valueOf(this.toggleSneak));
+		set("contextHints", String.valueOf(this.contextHints));
+		set("paperDoll", String.valueOf(this.paperDoll));
 		set("icons", String.valueOf(this.icons));
 		set("skinFrom", this.skinFrom);
 		set("skinAccount", this.skinAccount);

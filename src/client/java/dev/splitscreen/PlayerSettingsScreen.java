@@ -170,6 +170,9 @@ final class PlayerSettingsScreen extends OptionsSubScreen {
 			this.c.sneakToggled = false;
 		});
 		this.list.addSmall(sprint, sneak);
+		CycleButton<Boolean> hints = CycleButton.onOffBuilder(p.contextHints).create(Component.literal("Button hints"), (b, v) -> p.contextHints = v);
+		CycleButton<Boolean> doll = CycleButton.onOffBuilder(p.paperDoll).create(Component.literal("Paper doll"), (b, v) -> p.paperDoll = v);
+		this.list.addSmall(hints, doll);
 	}
 
 	private void buttonsTab() {

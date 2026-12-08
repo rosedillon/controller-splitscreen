@@ -68,6 +68,7 @@ abstract class MinecraftMixin {
 	private void ss$present(GpuSurface surface, CommandEncoder encoder, GpuTextureView view, Operation<Void> original) {
 		RenderTarget tiled = Split.presentTarget();
 		original.call(surface, encoder, tiled != null && tiled.getColorTextureView() != null ? tiled.getColorTextureView() : view);
+		Split.presented();
 	}
 
 	// ---- leaving: an extra player's disconnect must never take down player 1's world ----

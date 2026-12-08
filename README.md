@@ -1,5 +1,7 @@
 <div align="center">
 
+![Controller Splitscreen](docs/promo/banner.jpg)
+
 # Controller Splitscreen
 
 **Couch co-op for Minecraft: Java Edition.** Up to four players, one window, one TV, a controller each.
@@ -8,6 +10,8 @@
 ![Fabric](https://img.shields.io/badge/Loader-Fabric-DBD0B4?style=flat-square)
 ![Java 25](https://img.shields.io/badge/Java-25-E76F00?style=flat-square)
 ![Client only](https://img.shields.io/badge/Side-Client-5865F2?style=flat-square)
+
+**[▶ Watch the trailer](https://github.com/rosedillon/controller-splitscreen/releases/download/v1.1.0/trailer.mp4)**
 
 ![Four players in one window](docs/four-players.png)
 
@@ -34,6 +38,8 @@ It also works for just one person: full controller support for menus, inventorie
 - **Console stonecutter, loom and trading,** in the same style. The stonecutter has a tab for each kind of stone you carry and a row of what it cuts into: A cuts one, Y cuts the stack. The loom shows every pattern along the row, drawn on your banner in your dye; up and down change the dye, LB / RB the banner, and A weaves it on. Trading lists the villager's offers with what each costs, marks the ones you can't afford, and shows the villager's level bar; A trades once, Y trades as often as you can pay for. **LT** switches back to the ordinary window on any of them.
 - **Looks like Minecraft.** Every screen the mod adds is drawn in Minecraft's own grey windows, sunken panels and buttons, the way the console editions looked.
 - **Button prompts.** "Press Left Shift to dismount", tutorial hints and the like show your controller's button, as you have it bound.
+- **Hints that follow what you're doing.** In the corner of your view, the triggers say what they'll do right now: Mine, Place, Eat, Open, Trade, Ride. In an inventory, A says Pick up, Place all or Swap, and Y says Equip on armour. Each player can turn them off in their controller settings.
+- **Paper doll.** A little figure of you in the top left while you sneak, sprint, swim, glide or fly, as on the consoles. It can be turned off too.
 - **On-screen keyboard** for chat, signs, books and name boxes, drawn inside that player's own view.
 - **Quick wheel** on the d-pad, built from grey window segments: crafting, camera, quick-chat phrases, chat, commands, screenshot, hide HUD, advancements, skin and cape, and drop stack. Tap to open it and pick with A, or hold, point with the right stick and let go. It opens on whatever you picked last.
 - **Rumble** when you take damage, a light buzz while mining, and a tap each time you craft.
@@ -155,6 +161,12 @@ The jar ends up in `build/libs/`. To watch the mod drive itself through joining,
 
 ```sh
 ./gradlew runSplitscreenTest
+```
+
+The trailer and the release graphics are made from the game too. `runSplitscreenFilm` plays a scripted scene with four virtual controllers and records it with ffmpeg; `tools/promo.py` then adds the title cards and captions in Minecraft's own font, and draws the icon, banner and gallery in `docs/promo/`:
+
+```sh
+./gradlew runSplitscreenFilm && python3 tools/promo.py
 ```
 
 ## 💛 Credits

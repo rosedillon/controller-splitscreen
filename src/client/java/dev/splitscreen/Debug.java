@@ -20,7 +20,7 @@ final class Debug {
 	static final String MODE = System.getProperty("splitscreen.debug");
 	/** Worlds extra players left behind; once collected, they're gone from here too. */
 	static final java.util.List<java.lang.ref.WeakReference<ClientLevel>> GONE = new java.util.ArrayList<>();
-	private static final String WORLD = "splitscreen-test";
+	private static final String WORLD = Film.ON ? "splitscreen-film" : "splitscreen-test";
 	private static boolean inWorld;
 	private static int ticks, releaseAt = -1, releaseButton;
 	private static Pad pad;
@@ -33,10 +33,12 @@ final class Debug {
 		if (!inWorld) {
 			if (screen instanceof AccessibilityOnboardingScreen) mc.gui.setScreen(new TitleScreen());
 			else if (screen instanceof TitleScreen) {
-				Split.setP1Local("Guest"); // player 1 hosts as a local profile, not the account
+				if (Film.ON) Film.prepare();
+				else Split.setP1Local("Guest"); // player 1 hosts as a local profile, not the account
 				if (mc.getLevelSource().levelExists(WORLD)) mc.createWorldOpenFlows().openWorld(WORLD, () -> {});
 				else CreateWorldScreen.openFresh(mc, () -> {});
 			} else if (screen instanceof CreateWorldScreen create) {
+				if (Film.ON) create.getUiState().setSeed(Film.SEED); // the same cherry grove every time the trailer's filmed
 				try {
 					var onCreate = CreateWorldScreen.class.getDeclaredMethod("onCreate");
 					onCreate.setAccessible(true);
@@ -50,6 +52,10 @@ final class Debug {
 		}
 		if ("stress".equals(MODE)) {
 			Stress.tick();
+			return;
+		}
+		if (Film.ON) {
+			Film.tick();
 			return;
 		}
 		if (ticks == releaseAt && pad != null) pad.set(releaseButton, false);
@@ -336,7 +342,20 @@ final class Debug {
 				shot("24-trading");
 			}
 			case 1002 -> tap(Pad.B);
-			case 1008 -> {
+			case 1004 -> {
+				Stress.command("execute at Player3 run summon minecraft:oak_boat ~ ~ ~");
+				Stress.command("ride Player3 mount @e[type=minecraft:oak_boat,limit=1,sort=nearest]");
+			}
+			case 1014 -> tap(Pad.R3); // sneak, with toggle sneak on: gets out of the boat
+			case 1022 -> {
+				boolean standing = as0(() -> !mc.player.isPassenger() && !Split.current().sneakToggled);
+				if (standing) Split.LOG.info("debug: getting out of a boat with toggle sneak left the player standing");
+				else Split.LOG.error("debug: after getting out of the boat: riding={} sneaking={}", as0(() -> mc.player.isPassenger()), as0(() -> Split.current().sneakToggled));
+				tap(Pad.R3); // now sneak, for the paper doll
+			}
+			case 1032 -> shot("25-paper-doll-and-hints");
+			case 1034 -> tap(Pad.R3);
+			case 1040 -> {
 				Split.LOG.info("debug: done {} sounds: {} duplicates dropped, {} moved to another player", Split.debugDescribe(), Audio.dropped, Audio.moved);
 				Split.setP1Local(null);
 				if (!"stay".equals(MODE)) mc.stop();

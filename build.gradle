@@ -73,6 +73,12 @@ loom {
 			vmArg "-Dsplitscreen.debug=stress"
 			runDir "run"
 		}
+		splitscreenFilm {
+			client()
+			name = "Splitscreen Trailer"
+			vmArg "-Dsplitscreen.debug=film"
+			runDir "run"
+		}
 		splitscreenLeak {
 			client()
 			name = "Splitscreen Leak Check"

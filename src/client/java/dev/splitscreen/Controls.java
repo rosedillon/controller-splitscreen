@@ -103,7 +103,9 @@ public final class Controls {
 		// "Back to Game" is pressed with A: don't let that same press jump (or attack/use) on the way out.
 		if (c.fromMenu && !pad.down(jump) && !pad.down(attack) && !pad.down(use)) c.fromMenu = false;
 		boolean live = !c.fromMenu;
-		if (!p.toggleSneak) c.sneakToggled = pad.down(p.bind(Bind.SNEAK)); // hold to sneak
+		boolean riding = mc.player.isPassenger();
+		if (riding) c.sneakToggled = false; // sneak gets you out of a boat or off a horse; you shouldn't land crouching
+		else if (!p.toggleSneak) c.sneakToggled = pad.down(p.bind(Bind.SNEAK)); // hold to sneak
 		else if (pad.pressed(p.bind(Bind.SNEAK))) c.sneakToggled = !c.sneakToggled;
 		hold(c, 0, o.keyJump, live && pad.down(jump));
 		hold(c, 1, o.keyAttack, live && pad.down(attack));
@@ -120,7 +122,7 @@ public final class Controls {
 		hold(c, 5, o.keyDown, pad.ly() > 0.5F);
 		hold(c, 6, o.keyLeft, pad.lx() < -0.5F);
 		hold(c, 7, o.keyRight, pad.lx() > 0.5F);
-		hold(c, 8, o.keyShift, c.sneakToggled);
+		hold(c, 8, o.keyShift, riding ? live && pad.down(p.bind(Bind.SNEAK)) : c.sneakToggled);
 		hold(c, 9, o.keyPlayerList, pad.down(p.bind(Bind.PLAYER_LIST)));
 		if (pad.pressed(p.bind(Bind.DROP))) click(o.keyDrop);
 		if (pad.pressed(p.bind(Bind.INVENTORY))) click(o.keyInventory);

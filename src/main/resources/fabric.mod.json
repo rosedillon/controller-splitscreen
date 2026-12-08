@@ -3,11 +3,22 @@
 	"id": "splitscreen",
 	"version": "${version}",
 	"name": "Controller Splitscreen",
-	"description": "Controller support and single-window local splitscreen.",
-	"authors": ["Dillon Rose"],
+	"description": "Local splitscreen for up to four players in one window, with full controller support and console-style menus.",
+	"authors": [
+		"Dillon Rose"
+	],
+	"contact": {
+		"homepage": "https://github.com/rosedillon/controller-splitscreen",
+		"sources": "https://github.com/rosedillon/controller-splitscreen",
+		"issues": "https://github.com/rosedillon/controller-splitscreen/issues"
+	},
+	"icon": "assets/splitscreen/icon.png",
 	"environment": "client",
 	"mixins": [
-		{ "config": "splitscreen.mixins.json", "environment": "client" }
+		{
+			"config": "splitscreen.mixins.json",
+			"environment": "client"
+		}
 	],
 	"depends": {
 		"fabricloader": ">=0.20.1",

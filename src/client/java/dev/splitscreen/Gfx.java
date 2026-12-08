@@ -131,8 +131,17 @@ public final class Gfx {
 	 * inventory reaches the bottom). The least important hints go first when the view is narrow.
 	 */
 	static void inventoryHints(GuiGraphicsExtractor g, Ctx c, AbstractContainerScreen<?> screen) {
+		java.util.List<Object[]> hints = c.profile().contextHints ? Hints.inventory(c, screen) : fixedHints(screen);
+		var acc = (dev.splitscreen.mixin.ContainerScreenAccessor) screen;
+		int bottom = screen.height - 14 - Split.hudLift();
+		int y = acc.ss$topPos() + acc.ss$imageHeight() <= bottom - 3 ? bottom : acc.ss$topPos() >= 18 ? 4 : -1;
+		if (y < 0) return; // the inventory fills the view: no room without covering slots
+		hintBar(g, c, screen.width / 2, y, screen.width, hints);
+	}
+
+	/** The same hints whatever the pointer is on, for players who turn the changing ones off. */
+	private static java.util.List<Object[]> fixedHints(AbstractContainerScreen<?> screen) {
 		boolean holding = !screen.getMenu().getCarried().isEmpty();
-		boolean creative = screen instanceof CreativeModeInventoryScreen;
 		java.util.List<Object[]> hints = new java.util.ArrayList<>();
 		hints.add(new Object[] {Pad.A, holding ? "Place" : "Pick up"});
 		String console = Station.name(screen);
@@ -141,12 +150,8 @@ public final class Gfx {
 		hints.add(new Object[] {Pad.X, holding ? "Place one" : "Take half"});
 		if (!holding) hints.add(new Object[] {Pad.Y, "Quick move"});
 		hints.add(new Object[] {Pad.RT, "Drop one"});
-		hints.add(creative ? new Object[] {Pad.RB, "Next tab"} : new Object[] {Pad.RB, "Drop stack"});
-		var acc = (dev.splitscreen.mixin.ContainerScreenAccessor) screen;
-		int bottom = screen.height - 14 - Split.hudLift();
-		int y = acc.ss$topPos() + acc.ss$imageHeight() <= bottom - 3 ? bottom : acc.ss$topPos() >= 18 ? 4 : -1;
-		if (y < 0) return; // the inventory fills the view: no room without covering slots
-		hintBar(g, c, screen.width / 2, y, screen.width, hints);
+		hints.add(screen instanceof CreativeModeInventoryScreen ? new Object[] {Pad.RB, "Next tab"} : new Object[] {Pad.RB, "Drop stack"});
+		return hints;
 	}
 
 	/**
@@ -179,18 +184,38 @@ public final class Gfx {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.gui.hud.isHidden() || mc.getDebugOverlay().showDebugScreen()) return;
 		Font font = mc.font;
+		int top = 2;
 		if (Split.active() && Settings.nameTags()) {
 			String name = c.profile().name.isEmpty() ? "Player " + (c.slot + 1) : c.profile().name;
 			g.fill(2, 2, font.width(name) + 8, 14, 0x90000000); // a name tag's backing
 			g.text(font, name, 5, 4, 0xFFFFFFFF);
+			top = 16;
 		}
+		paperDoll(g, c, top);
 		Pad spare = c == Split.P1 ? Split.joinablePad() : null;
+		if (c.onPad() && c.profile().contextHints) Hints.drawWorld(g, c, mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight(), spare != null ? 16 : 0);
 		if (spare != null) {
 			Component hint = Component.literal("Press ").append(button(Pad.START, spare.iconStyle())).append(" to join");
 			int w = font.width(hint), x = mc.getWindow().getGuiScaledWidth() - w - 6, y = mc.getWindow().getGuiScaledHeight() - 16 - Split.hudLift(); // up with the hotbar, clear of the TV's edge
 			g.fill(x - 3, y - 2, x + w + 3, y + 12, 0x90000000);
 			g.text(font, hint, x, y, 0xFFFFFFFF);
 		}
+	}
+
+	/**
+	 * The console editions' paper doll: a small figure of you in the top left corner while you sneak, sprint, swim,
+	 * glide or fly, so you can see what you're doing. It stays a second after you stop.
+	 */
+	private static void paperDoll(GuiGraphicsExtractor g, Ctx c, int top) {
+		var player = Minecraft.getInstance().player;
+		if (player == null || !c.profile().paperDoll || player.isSpectator()) return;
+		boolean busy = !player.isPassenger() && (player.isCrouching() || player.isSprinting() || player.isSwimming() || player.isFallFlying() || player.getAbilities().flying);
+		long now = Split.ticks();
+		if (busy) c.dollUntil = now + 20;
+		if (now >= c.dollUntil) return;
+		int x0 = 6, y0 = top + 2, x1 = x0 + 30, y1 = y0 + 48;
+		// Turned a little, as the consoles show it, by pretending the mouse is off to the right.
+		net.minecraft.client.gui.screens.inventory.InventoryScreen.extractEntityInInventoryFollowsMouse(g, x0, y0, x1, y1, 20, 0.0625F, x1 + 30, y0 + 14, player);
 	}
 
 	/** Over a player's whole view while their controller is gone: a small window saying so. */
