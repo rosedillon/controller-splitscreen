@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Release graphics and the trailer, from the game's own art and footage.
+Release graphics and the trailer, made from the game's font and footage.
 
     ./gradlew runSplitscreenTest runSplitscreenFilm   # screenshots and run/film-raw.mp4
     python3 tools/promo.py                            # docs/promo/ (icon, banner, gallery) and build/promo/trailer.mp4
@@ -155,7 +155,7 @@ def main():
     banner = Image.alpha_composite(banner, Image.new("RGBA", banner.size, (0, 0, 0, 0)))
     font.centred(banner, "Controller Splitscreen", 960, 200, 10, (255, 255, 255), bold=True)
     font.centred(banner, "Couch co-op for Minecraft: Java Edition", 960, 330, 5, (255, 255, 160))
-    font.centred(banner, "Up to four players. One window. A controller each.", 960, 410, 4, (220, 220, 220))
+    font.centred(banner, "Up to four players in one window, each with their own controller", 960, 410, 4, (220, 220, 220))
     banner.convert("RGB").save(os.path.join(DOCS, "banner.jpg"), quality=90)
 
     # ---- gallery: each feature, its screenshot in a grey window with a caption ----
@@ -184,19 +184,19 @@ def main():
     title.convert("RGB").save(os.path.join(BUILD, "title.png"))
     end = darken(cover(shots["end"], W, H).filter(ImageFilter.GaussianBlur(10)), 130)
     font.centred(end, "Controller Splitscreen", W // 2, 380, 10, (255, 255, 255), bold=True)
-    font.centred(end, "Fabric  -  Minecraft 26.3", W // 2, 540, 5, (220, 220, 220))
+    font.centred(end, "For Fabric on Minecraft 26.3", W // 2, 540, 5, (220, 220, 220))
     font.centred(end, "github.com/rosedillon/controller-splitscreen", W // 2, 640, 4, (255, 255, 160))
     end.convert("RGB").save(os.path.join(BUILD, "end.png"))
 
     scenes = [
-        ("start", "One player, one controller"),
+        ("start", "Full controller support"),
         ("join", "Press Start to join"),
-        ("four", "Up to four players, one window"),
+        ("four", "Up to four players in one window"),
         ("wheel", "The quick wheel"),
         ("craft", "Console crafting"),
-        ("trade", "Trading, the console way"),
+        ("trade", "Console-style trading"),
         ("looks", "Skins, capes and names"),
-        ("end", "Everyone plays their own way"),
+        ("end", "Each player has their own camera"),
     ]
     captions = []
     for name, text in scenes:
