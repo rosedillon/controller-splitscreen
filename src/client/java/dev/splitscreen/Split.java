@@ -118,6 +118,17 @@ public final class Split {
 		return null;
 	}
 
+	/** One of the players in this window, by UUID: any context's player, or a profile someone here is playing as. */
+	public static boolean isLocalPlayer(java.util.UUID id) {
+		if (!active()) return false;
+		for (Ctx c : all()) {
+			LocalPlayer p = playerOf(c);
+			if (p != null && p.getUUID().equals(id)) return true;
+			if (c.profile != null && c.profile.local() && c.profile.id().equals(id)) return true;
+		}
+		return false;
+	}
+
 	/** A connection one of the extra players made (not player 1's). */
 	public static boolean isExtraConnection(@Nullable Connection connection) {
 		return connection != null && OURS.contains(connection);
@@ -131,7 +142,10 @@ public final class Split {
 
 	/** The real mouse moved: player 1 is back on the mouse, so hide their controller cursor. */
 	public static void mouseMoved() {
-		if (!inExtra()) P1.cursorOn = false;
+		if (!inExtra()) {
+			P1.cursorOn = false;
+			P1.usingPad = false;
+		}
 	}
 
 	// ---- ticking ----
@@ -142,7 +156,7 @@ public final class Split {
 			ticks++;
 			p1RenderDistance = Minecraft.getInstance().options.renderDistance().get();
 			String p1 = p1Name();
-			if (P1.profile == null || !P1.profile.name.equals(p1)) P1.profile = Profile.get(p1);
+			if (P1.profile == null || !P1.profile.key.equals(p1)) P1.profile = Profile.get(p1);
 			assignPads(Pad.poll());
 		}
 		Controls.tick(current);
@@ -218,6 +232,12 @@ public final class Split {
 		if (c.profile().rumble) pad.rumble(0.4F, 0.4F, 200);
 	}
 
+	/** A plugged-in controller nobody is using. */
+	static @Nullable Pad spare() {
+		for (Pad pad : KNOWN) if (pad.connected() && ownerOf(pad) == null) return pad;
+		return null;
+	}
+
 	/** A plugged-in controller nobody is using, while there's room to join the world player 1 is hosting. */
 	static @Nullable Pad joinablePad() {
 		Minecraft mc = Minecraft.getInstance();
@@ -276,7 +296,7 @@ public final class Split {
 
 	/** Profile names nobody here is playing as (player 1's is their account), so the server won't see the same player twice. */
 	static boolean nameFree(String name) {
-		for (Ctx c : all()) if (c.profile != null && c.profile.name.equalsIgnoreCase(name)) return false;
+		for (Ctx c : all()) if (c.profile != null && (c.profile.name.equalsIgnoreCase(name) || name.equalsIgnoreCase(c.profile.inWorldAs))) return false;
 		return true;
 	}
 
@@ -299,8 +319,9 @@ public final class Split {
 		Connection connection = Connection.connectToLocalServer(address);
 		OURS.add(connection);
 		c.connection = connection;
+		profile.inWorldAs = profile.name;
 		run(c, () -> {
-			((MinecraftAccessor) mc).ss$setUser(Ctx.user(profile.name));
+			((MinecraftAccessor) mc).ss$setUser(new net.minecraft.client.User(profile.name, profile.id(), "", java.util.Optional.empty(), java.util.Optional.empty()));
 			ViewOptions.load(profile);
 			// Like vanilla's ConnectScreen: keeps in-game logic (keybinds) off until the player exists.
 			mc.gui.setScreen(new GenericMessageScreen(Component.translatable("connect.connecting")));
@@ -322,6 +343,7 @@ public final class Split {
 			if (c.profile != null) ViewOptions.store(c.profile);
 			c.clearLevel();
 		});
+		if (c.profile != null) c.profile.inWorldAs = null;
 		if (c.connection != null && c.connection.isConnected()) c.connection.disconnect(Component.translatable("multiplayer.disconnect.generic"));
 		Audio.stopAll(c);
 		c.connection = null;
@@ -379,6 +401,8 @@ public final class Split {
 			if (c.radial != null) c.radial.draw(g, c, window.getGuiScaledWidth(), window.getGuiScaledHeight());
 		} else if (c.keyboard != null) {
 			c.keyboard.draw(g, c, screen);
+		} else if (c.console != null && screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> inventory) {
+			c.console.draw(g, inventory);
 		} else if (c.cursorOn) {
 			Gfx.cursor(g, screen, (int) c.cursorX, (int) c.cursorY);
 			if (screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> inventory) Gfx.inventoryHints(g, c, inventory);
@@ -396,7 +420,7 @@ public final class Split {
 
 	/** One of a player's own view options, whichever context is current. */
 	private static Object viewOption(Ctx c, int i) {
-		if (c == current) return ViewOptions.current()[i];
+		if (c == current) return ViewOptions.current(i);
 		Ctx holder = c == P1 ? current : c; // while an extra is current, it holds player 1's values
 		return holder.viewOptions != null ? holder.viewOptions[i] : ViewOptions.current()[i];
 	}
@@ -453,9 +477,15 @@ public final class Split {
 		return false;
 	}
 
-	/** A world is opening: player 1's skin choice applies to it. */
-	public static void prepareHostSkin() {
-		Skins.prepare(Profile.get(p1Name()));
+	/** A world is opening as player 1's account, or as the local profile they're playing as (with its own UUID). */
+	public static com.mojang.authlib.GameProfile hostProfile(com.mojang.authlib.GameProfile account) {
+		String local = p1Local();
+		Profile p = local != null ? Profile.get(local) : null;
+		hostingAs = p != null ? p.name : null;
+		hostingId = p != null ? p.id() : null;
+		if (p != null) p.inWorldAs = p.name;
+		Skins.prepare(Profile.get(p1Name())); // player 1's skin choice applies to this world
+		return p != null ? new com.mojang.authlib.GameProfile(p.id(), p.name) : account;
 	}
 
 	/** The pause menu's way in to every splitscreen option. */
@@ -481,7 +511,13 @@ public final class Split {
 		return name.isEmpty() ? null : name;
 	}
 
-	/** Player 1's name right now. Call as player 1. */
+	/** The name player 1 shows: their local profile's, or the account's. */
+	static String p1Display() {
+		String local = p1Local();
+		return local != null ? Profile.get(local).name : Minecraft.getInstance().getUser().getName();
+	}
+
+	/** Player 1's profile key right now. Call as player 1. */
 	static String p1Name() {
 		String local = p1Local();
 		return local != null ? local : Minecraft.getInstance().getUser().getName();
@@ -495,13 +531,15 @@ public final class Split {
 
 	/** The world being hosted was opened as this local profile, or null. Read on the server thread. */
 	public static volatile @Nullable String hostingAs;
+	/** That profile's UUID, from its key: the same after a rename, so it keeps its inventory. */
+	public static volatile java.util.@Nullable UUID hostingId;
 
 	/** Title screen button: who's playing as player 1. */
 	public static net.minecraft.client.gui.components.Button whoButton(net.minecraft.client.gui.screens.Screen parent, int x, int y) {
 		Minecraft mc = Minecraft.getInstance();
 		String account = mc.getUser().getName();
 		Skins.prepare(Profile.get(p1Name()));
-		return net.minecraft.client.gui.components.Button.builder(Component.literal("Playing as: " + p1Name()), b -> mc.gui.setScreen(new ProfileScreen(
+		return net.minecraft.client.gui.components.Button.builder(Component.literal("Playing as: " + p1Display()), b -> mc.gui.setScreen(new ProfileScreen(
 			parent, Component.literal("Player 1: who's playing?"), 0, account, name -> true,
 			name -> {
 				setP1Local(name);

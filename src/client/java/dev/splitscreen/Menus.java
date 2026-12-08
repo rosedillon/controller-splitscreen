@@ -6,6 +6,8 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.InputType;
 import net.minecraft.client.Minecraft;
+import dev.splitscreen.mixin.SliderAccessor;
+import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.MultiLineEditBox;
@@ -26,9 +28,10 @@ import net.minecraft.world.item.CreativeModeTabs;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Controller menus with no free cursor. Ordinary screens use vanilla's own arrow-key focus (which
- * already knows about lists, scrolling, sliders and tabs); inventories get a highlight that jumps
- * from slot to slot. Only a screen with nothing to select at all falls back to a free cursor.
+ * Controller menus. Ordinary screens use vanilla's own arrow-key focus (which already knows about lists,
+ * scrolling and tabs), with sliders moved straight from left and right. Inventories get the console
+ * pointer: the stick moves it freely, slowing over slots and settling onto one when let go, and the
+ * d-pad hops from slot to slot.
  */
 final class Menus {
 	// {scancode, keycode}: screens check the first, text boxes the second.
@@ -37,9 +40,16 @@ final class Menus {
 		ENTER = {InputConstants.KEY_RETURN, 0x0D}, BACKSPACE = {InputConstants.KEY_BACKSPACE, 0x08},
 		ESCAPE = {InputConstants.KEY_ESCAPE, 0x1B}, TAB = {InputConstants.KEY_TAB, 0x09};
 	private static final int[][] ARROWS = {UP, DOWN, LEFT, RIGHT};
-	private static final float CURSOR_SPEED = 8F; // free-cursor fallback, gui pixels per tick
+	/** The pointer's top speed, in gui pixels per tick, and how much it slows over a slot so it's easy to stop on. */
+	private static final float CURSOR_SPEED = 9F, OVER_SLOT = 0.55F;
 
 	private Menus() {}
+
+	/** A screen with its own uses for the face buttons (Y to edit, X to delete...), asked first. */
+	interface PadScreen {
+		/** True if it used a press this tick. */
+		boolean pad(Ctx c, Pad pad);
+	}
 
 	static void key(Screen screen, int[] key, int mods) {
 		KeyEvent event = new KeyEvent(key[0], key[1], mods);
@@ -49,7 +59,12 @@ final class Menus {
 
 	/** 0 up, 1 down, 2 left, 3 right, or -1. Fires on press, then repeats while held, like a held key. */
 	static int direction(Ctx c, Pad pad) {
-		int d = rawDirection(pad);
+		return direction(c, pad, true);
+	}
+
+	/** The same, from the d-pad alone when the stick has another job. */
+	static int direction(Ctx c, Pad pad, boolean stick) {
+		int d = rawDirection(pad, stick);
 		if (d != c.navDir) {
 			c.navDir = d;
 			c.navHold = 0;
@@ -60,8 +75,8 @@ final class Menus {
 		return c.navHold >= 8 && c.navHold % 3 == 0 ? d : -1;
 	}
 
-	private static int rawDirection(Pad pad) {
-		float lx = pad.lx(), ly = pad.ly();
+	private static int rawDirection(Pad pad, boolean stick) {
+		float lx = stick ? pad.lx() : 0, ly = stick ? pad.ly() : 0;
 		boolean stickX = Math.abs(lx) > 0.5F && Math.abs(lx) >= Math.abs(ly), stickY = Math.abs(ly) > 0.5F && !stickX;
 		return pad.down(Pad.UP) || (stickY && ly < 0) ? 0
 			: pad.down(Pad.DOWN) || (stickY && ly > 0) ? 1
@@ -73,11 +88,16 @@ final class Menus {
 	static void tick(Ctx c, Pad pad, Screen screen) {
 		if (c.navScreen != screen) { // a new screen: start fresh
 			c.navScreen = screen;
-			c.navDir = rawDirection(pad); // a direction still held from before (d-pad left opens chat) doesn't count
+			c.navDir = rawDirection(pad, true); // a direction still held from before (d-pad left opens chat) doesn't count
 			c.navHold = Integer.MIN_VALUE; // ...and doesn't repeat either, until it's let go
 			c.wasHoldingLeft = false;
-			c.keyboard = wantsKeyboard(screen) ? new Keyboard() : null;
+			c.keyboard = wantsKeyboard(screen) && c.onPad() ? new Keyboard() : null; // not for player 1 on a real keyboard
 			c.cursorOn = false;
+			// A crafting table, stonecutter, loom or trader opens straight into its console screen; an inventory
+			// only when the quick wheel's Crafting asked.
+			boolean auto = !(screen instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen) || c.craftNext;
+			c.craftNext = false;
+			c.console = auto && c.onPad() && screen instanceof AbstractContainerScreen<?> s ? Station.open(c, s) : null;
 			return; // the press that opened this screen (Start to join, say) isn't meant for it
 		}
 		if (c.keyboard != null) {
@@ -85,6 +105,13 @@ final class Menus {
 			return;
 		}
 		if (c.capturing) return;
+		if (c.console != null && screen instanceof AbstractContainerScreen<?> s) {
+			c.cursorOn = false;
+			if (pad.pressed(Pad.LT)) c.console = null; // back to the ordinary window
+			else c.console.tick(pad, s);
+			if (pad.pressed(Pad.B) || pad.pressed(Pad.START)) key(screen, ESCAPE, 0);
+			return;
+		}
 		List<int[]> points = screen instanceof AbstractContainerScreen<?> ? points(screen) : null;
 		if (points != null || widgets(screen).isEmpty()) pointer(c, pad, screen, points);
 		else focus(c, pad, screen);
@@ -101,12 +128,20 @@ final class Menus {
 	private static void focus(Ctx c, Pad pad, Screen screen) {
 		Minecraft mc = Minecraft.getInstance();
 		c.cursorOn = false;
+		if (screen instanceof PadScreen own && own.pad(c, pad)) return;
 		int dir = direction(c, pad);
+		GuiEventListener was = focused(screen);
+		if (dir >= 2 && was instanceof AbstractSliderButton slider && slider.active) {
+			// Left and right move a slider straight away, a notch per press and faster when held.
+			mc.setLastInputType(InputType.KEYBOARD_ARROW);
+			slide(slider, dir == 3, c.navHold > 40 ? 5 : c.navHold > 20 ? 2 : 1);
+			dir = -1;
+		}
 		if (dir >= 0) {
 			mc.setLastInputType(InputType.KEYBOARD_ARROW); // shows the focus outline
 			// A focused text box would keep left/right to move its caret, trapping the d-pad. On a controller
 			// it's typed in with the on-screen keyboard (A), so the d-pad always moves between widgets.
-			if (focused(screen) instanceof AbstractWidget box && isText(box) && box.active) {
+			if (was instanceof AbstractWidget box && isText(box) && box.active) {
 				box.active = false;
 				try {
 					key(screen, ARROWS[dir], 0);
@@ -116,17 +151,43 @@ final class Menus {
 			} else {
 				key(screen, ARROWS[dir], 0);
 			}
+			if (focused(screen) != was) tick(1.6F);
 		}
 		if (pad.pressed(Pad.A)) {
 			mc.setLastInputType(InputType.KEYBOARD_ARROW);
 			GuiEventListener focused = focused(screen);
 			if (focused == null) key(screen, DOWN, 0); // nothing picked yet: pick the first thing
+			else if (focused instanceof AbstractSliderButton) {} // left and right already move it
 			else if (isText(focused)) c.keyboard = new Keyboard();
 			else key(screen, ENTER, 0);
 		}
 		// Tabbed screens (world creation, some options) switch tabs with Ctrl+Tab.
 		if (pad.pressed(Pad.RB)) key(screen, TAB, InputConstants.MOD_CONTROL);
 		if (pad.pressed(Pad.LB)) key(screen, TAB, InputConstants.MOD_CONTROL | InputConstants.MOD_SHIFT);
+	}
+
+	/** Move a slider to its next different value (one chunk of render distance, one percent of volume), n times. */
+	private static void slide(AbstractSliderButton slider, boolean right, int n) {
+		var acc = (SliderAccessor) slider;
+		boolean was = acc.ss$canChange();
+		acc.ss$setCanChange(true);
+		int[] key = right ? RIGHT : LEFT;
+		KeyEvent event = new KeyEvent(key[0], key[1], 0);
+		try {
+			for (int k = 0; k < n; k++) {
+				String before = slider.getMessage().getString();
+				// Each key press moves it a pixel's worth; keep going until what it says changes.
+				for (int i = 0; i < slider.getWidth() && slider.getMessage().getString().equals(before); i++) slider.keyPressed(event);
+			}
+		} finally {
+			acc.ss$setCanChange(was);
+		}
+		tick(1.2F);
+	}
+
+	/** The quiet click of moving through a menu. */
+	static void tick(float pitch) {
+		Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK.value(), pitch, 0.1F));
 	}
 
 	static @Nullable GuiEventListener focused(ContainerEventHandler parent) {
@@ -171,7 +232,11 @@ final class Menus {
 				if (slot.isActive()) points.add(new int[] {acc.ss$leftPos() + slot.x + 8, acc.ss$topPos() + slot.y + 8});
 			}
 		}
-		for (AbstractWidget w : widgets(screen)) points.add(new int[] {w.getX() + w.getWidth() / 2, w.getY() + w.getHeight() / 2});
+		for (AbstractWidget w : widgets(screen)) {
+			// The recipe book can't be used from a controller (LT's crafting does its job), so don't stop on its button.
+			if (screen instanceof net.minecraft.client.gui.screens.inventory.AbstractRecipeBookScreen<?> && w instanceof net.minecraft.client.gui.components.ImageButton) continue;
+			points.add(new int[] {w.getX() + w.getWidth() / 2, w.getY() + w.getHeight() / 2});
+		}
 		return points;
 	}
 
@@ -193,16 +258,15 @@ final class Menus {
 	private static void pointer(Ctx c, Pad pad, Screen screen, @Nullable List<int[]> points) {
 		boolean used = pad.firstPressed() >= 0 || Math.abs(pad.lx()) > 0.5F || Math.abs(pad.ly()) > 0.5F;
 		if (c == Split.P1 && !c.cursorOn && !used) return; // player 1 is on the mouse until they touch the controller
-		if (points != null && !points.isEmpty()) {
-			int[] here = nearest(points, c.cursorOn ? c.cursorX : screen.width / 2.0, c.cursorOn ? c.cursorY : screen.height / 2.0);
-			if (!c.cursorOn || here[0] != (int) c.cursorX || here[1] != (int) c.cursorY) moveTo(c, screen, here); // first look, or the layout moved
-			int dir = direction(c, pad);
-			int[] next = dir >= 0 ? Layout.step(points, (int) c.cursorX, (int) c.cursorY, dir) : null;
-			if (next != null) moveTo(c, screen, next);
-		} else if (!c.cursorOn) { // nothing to snap to: a free cursor, moved in frame()
-			c.cursorOn = true;
-			c.cursorX = screen.width / 2.0;
-			c.cursorY = screen.height / 2.0;
+		if (!c.cursorOn) { // first look: start on the slot nearest the middle
+			int[] start = points != null && !points.isEmpty() ? nearest(points, screen.width / 2.0, screen.height / 2.0) : new int[] {screen.width / 2, screen.height / 2};
+			moveTo(c, screen, start);
+		}
+		int dir = direction(c, pad, false); // the stick moves the pointer freely, in moveCursor
+		int[] next = dir >= 0 && points != null ? Layout.step(points, (int) c.cursorX, (int) c.cursorY, dir) : null;
+		if (next != null) {
+			moveTo(c, screen, next);
+			tick(1.8F);
 		}
 
 		if (pad.pressed(Pad.A)) {
@@ -218,8 +282,14 @@ final class Menus {
 		if (pad.pressed(Pad.X)) click(c, screen, InputConstants.MOUSE_BUTTON_RIGHT, 0); // half a stack, or place one
 		if (pad.pressed(Pad.Y)) click(c, screen, InputConstants.MOUSE_BUTTON_LEFT, InputConstants.MOD_SHIFT); // quick move
 		boolean creative = screen instanceof CreativeModeInventoryScreen;
-		if (pad.pressed(Pad.RT)) drop(screen, 0); // one of the item under the highlight
-		if (pad.pressed(Pad.RB) && !creative) drop(screen, InputConstants.MOD_CONTROL); // the whole stack, like Ctrl+Q
+		if (screen instanceof AbstractContainerScreen<?> s) {
+			if (pad.pressed(Pad.RT)) drop(c, s, false); // one of the item under the highlight
+			if (pad.pressed(Pad.RB) && !creative) drop(c, s, true); // the whole stack, like Ctrl+Q
+			if (pad.pressed(Pad.LT) && s.getMenu().getCarried().isEmpty()) {
+				c.console = Station.open(c, s);
+				if (c.console != null) c.cursorOn = false;
+			}
+		}
 		if (creative && (pad.pressed(Pad.LB) || pad.pressed(Pad.RB))) {
 			List<CreativeModeTab> tabs = CreativeModeTabs.tabs();
 			int i = tabs.indexOf(CreativeScreenInvoker.ss$selectedTab());
@@ -227,12 +297,31 @@ final class Menus {
 		}
 	}
 
-	private static void drop(Screen screen, int mods) {
-		int key = InputConstants.getKey(Minecraft.getInstance().options.keyDrop.saveString()).getValue();
-		screen.keyPressed(new KeyEvent(key, 0, mods));
+	/**
+	 * Drop one, or the whole stack, of what's under the highlight, or of what's being carried. Done as the slot
+	 * click itself rather than a pretend Q press, which depended on the drop key's binding and on Ctrl (Cmd on a Mac).
+	 */
+	private static void drop(Ctx c, AbstractContainerScreen<?> screen, boolean all) {
+		var acc = (dev.splitscreen.mixin.ContainerScreenAccessor) screen;
+		if (!screen.getMenu().getCarried().isEmpty()) {
+			acc.ss$slotClicked(null, -999, all ? 0 : 1, net.minecraft.world.inventory.ContainerInput.PICKUP); // a click outside the window
+			return;
+		}
+		Slot slot = slotAt(screen, (int) c.cursorX, (int) c.cursorY);
+		if (slot != null && slot.hasItem()) acc.ss$slotClicked(slot, slot.index, all ? 1 : 0, net.minecraft.world.inventory.ContainerInput.THROW);
+	}
+
+	static @Nullable Slot slotAt(AbstractContainerScreen<?> s, int x, int y) {
+		var acc = (dev.splitscreen.mixin.ContainerScreenAccessor) s;
+		for (Slot slot : s.getMenu().slots) {
+			int sx = acc.ss$leftPos() + slot.x, sy = acc.ss$topPos() + slot.y;
+			if (slot.isActive() && x >= sx && x < sx + 16 && y >= sy && y < sy + 16) return slot;
+		}
+		return null;
 	}
 
 	private static void moveTo(Ctx c, Screen screen, int[] p) {
+		c.pointerMoving = false;
 		double dx = p[0] - c.cursorX, dy = p[1] - c.cursorY;
 		c.cursorOn = true;
 		c.cursorX = p[0];
@@ -251,15 +340,34 @@ final class Menus {
 		return (p[0] - x) * (p[0] - x) + (p[1] - y) * (p[1] - y);
 	}
 
-	/** Free-cursor fallback, every frame. */
+	/**
+	 * The stick moves the pointer, every frame so it's smooth: gently at a light push, quickly at a full one, and
+	 * slower over a slot so it's easy to stop on. Let go over a slot or button and it settles onto its middle.
+	 */
 	static void moveCursor(Ctx c, Pad pad, Screen screen, float ticks) {
-		if (!c.cursorOn || screen instanceof AbstractContainerScreen<?> || !widgets(screen).isEmpty()) return;
-		double dx = pad.lx() * CURSOR_SPEED * ticks, dy = pad.ly() * CURSOR_SPEED * ticks;
-		if (dx == 0 && dy == 0) return;
-		c.cursorX = Math.clamp(c.cursorX + dx, 0, screen.width - 1);
-		c.cursorY = Math.clamp(c.cursorY + dy, 0, screen.height - 1);
+		if (!c.cursorOn || c.console != null) return;
+		if (!(screen instanceof AbstractContainerScreen<?>) && !widgets(screen).isEmpty()) return; // focus screens
+		float lx = pad.lx(), ly = pad.ly();
+		float push = (float) Math.min(1, Math.hypot(lx, ly));
+		if (push == 0) {
+			if (c.pointerMoving) {
+				c.pointerMoving = false;
+				int[] r = highlightRect(screen, (int) c.cursorX, (int) c.cursorY);
+				if (r != null) moveTo(c, screen, new int[] {r[0] + r[2] / 2, r[1] + r[3] / 2});
+			}
+			return;
+		}
+		c.pointerMoving = true;
+		float speed = CURSOR_SPEED * push * ticks; // times the stick below: the push counts twice, so a light one is fine control
+		if (highlightRect(screen, (int) c.cursorX, (int) c.cursorY) != null) speed *= OVER_SLOT;
+		double dx = lx * speed, dy = ly * speed;
+		double x = Math.clamp(c.cursorX + dx, 0, screen.width - 1), y = Math.clamp(c.cursorY + dy, 0, screen.height - 1);
+		dx = x - c.cursorX;
+		dy = y - c.cursorY;
+		c.cursorX = x;
+		c.cursorY = y;
 		screen.mouseMoved(c.cursorX, c.cursorY);
-		if (c.wasHoldingLeft) screen.mouseDragged(button(c, InputConstants.MOUSE_BUTTON_LEFT, 0), dx, dy);
+		if (c.wasHoldingLeft) screen.mouseDragged(button(c, InputConstants.MOUSE_BUTTON_LEFT, 0), dx, dy); // spreading a stack across slots
 	}
 
 	private static void click(Ctx c, Screen screen, int button, int mods) {

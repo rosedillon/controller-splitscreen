@@ -14,13 +14,11 @@ import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 
-/** Drawing with Controllable's art (MIT, MrCrayfish): button icons, the menu cursor and the controller toast. */
+/** Drawing: Controllable's art (MIT, MrCrayfish) for button icons and the controller toast, and Minecraft's own window style for panels and slots. */
 public final class Gfx {
 	private static final FontDescription BUTTONS = new FontDescription.Resource(id("buttons"));
 	private static final Identifier CONTROLLER = id("textures/gui/controller.png");
 	private static final Identifier TOAST = id("toast/connection");
-	/** Name tag colours for players 1 to 4. */
-	static final int[] COLORS = {0xFF4F9DFF, 0xFFFF5A5A, 0xFF5AD66F, 0xFFFFC93C};
 
 	private Gfx() {}
 
@@ -53,13 +51,79 @@ public final class Gfx {
 	}
 
 	/**
-	 * The controller's highlight: a thin outline around the slot or button it's on, so nothing covers the
-	 * items (Minecraft's own hover shading shows too). A small dot on screens with nothing to snap to.
+	 * The console pointer: a white cross with a shadow, open in the middle so the item under it still shows.
+	 * Minecraft's own hover shading marks the slot.
 	 */
 	static void cursor(GuiGraphicsExtractor g, net.minecraft.client.gui.screens.Screen screen, int x, int y) {
-		int[] r = Menus.highlightRect(screen, x, y);
-		if (r == null) g.fill(x - 1, y - 1, x + 1, y + 1, 0xFFFFFFFF);
-		else g.outline(r[0], r[1], r[2], r[3], 0xFFFFFFFF);
+		for (int pass = 0; pass < 2; pass++) {
+			int o = pass == 0 ? 1 : 0, col = pass == 0 ? 0xC0000000 : 0xFFFFFFFF;
+			g.fill(x - 1 + o, y - 8 + o, x + 1 + o, y - 3 + o, col);
+			g.fill(x - 1 + o, y + 3 + o, x + 1 + o, y + 8 + o, col);
+			g.fill(x - 8 + o, y - 1 + o, x - 3 + o, y + 1 + o, col);
+			g.fill(x + 3 + o, y - 1 + o, x + 8 + o, y + 1 + o, col);
+		}
+	}
+
+	// Minecraft's container colours: the grey of every inventory window, its bevels, and its slots.
+	static final int PANEL = 0xFFC6C6C6, LIGHT = 0xFFFFFFFF, SHADE = 0xFF555555, DARK = 0xFF373737, SLOT = 0xFF8B8B8B, LABEL = 0xFF404040;
+
+	/** A raised window, as behind every inventory: black rim with rounded corners, light top left, shaded bottom right. */
+	static void panel(GuiGraphicsExtractor g, int x, int y, int w, int h) {
+		g.fill(x + 2, y, x + w - 2, y + 1, 0xFF000000);
+		g.fill(x + 2, y + h - 1, x + w - 2, y + h, 0xFF000000);
+		g.fill(x, y + 2, x + 1, y + h - 2, 0xFF000000);
+		g.fill(x + w - 1, y + 2, x + w, y + h - 2, 0xFF000000);
+		g.fill(x + 1, y + 1, x + 2, y + 2, 0xFF000000);
+		g.fill(x + w - 2, y + 1, x + w - 1, y + 2, 0xFF000000);
+		g.fill(x + 1, y + h - 2, x + 2, y + h - 1, 0xFF000000);
+		g.fill(x + w - 2, y + h - 2, x + w - 1, y + h - 1, 0xFF000000);
+		g.fill(x + 1, y + 2, x + w - 1, y + h - 2, PANEL);
+		g.fill(x + 2, y + 1, x + w - 2, y + h - 1, PANEL);
+		g.fill(x + 2, y + 1, x + w - 3, y + 3, LIGHT);
+		g.fill(x + 1, y + 2, x + 3, y + h - 3, LIGHT);
+		g.fill(x + 3, y + h - 3, x + w - 2, y + h - 1, SHADE);
+		g.fill(x + w - 3, y + 3, x + w - 1, y + h - 2, SHADE);
+	}
+
+	/** A sunken area inside a window: dark top left, light bottom right. */
+	static void recess(GuiGraphicsExtractor g, int x, int y, int w, int h) {
+		g.fill(x, y, x + w, y + h, 0xFFA6A6A6);
+		g.fill(x, y, x + w - 1, y + 1, DARK);
+		g.fill(x, y, x + 1, y + h - 1, DARK);
+		g.fill(x + 1, y + h - 1, x + w, y + h, LIGHT);
+		g.fill(x + w - 1, y + 1, x + w, y + h, LIGHT);
+	}
+
+	/** An item slot of any size, in the slot grey or another body colour. */
+	static void slot(GuiGraphicsExtractor g, int x, int y, int size, int body) {
+		g.fill(x, y, x + size, y + size, body);
+		g.fill(x, y, x + size - 1, y + 1, DARK);
+		g.fill(x, y, x + 1, y + size - 1, DARK);
+		g.fill(x + 1, y + size - 1, x + size, y + size, LIGHT);
+		g.fill(x + size - 1, y + 1, x + size, y + size, LIGHT);
+	}
+
+	/** A screen's window: a raised panel with its title in label grey along the top. */
+	static void window(GuiGraphicsExtractor g, Font font, Component title, int x, int y, int w, int h) {
+		panel(g, x, y, w, h);
+		label(g, font, title, x + w / 2, y + 7, w - 16);
+	}
+
+	/** The console editions' selection frame: dark, light and mid green-grey rings around something chosen. */
+	static void selection(GuiGraphicsExtractor g, int x, int y, int w, int h) {
+		g.outline(x - 1, y - 1, w + 2, h + 2, 0xFF2A3128);
+		g.outline(x, y, w, h, 0xFFA1B29D);
+		g.outline(x + 1, y + 1, w - 2, h - 2, 0xFFA1B29D);
+		g.outline(x + 2, y + 2, w - 4, h - 4, 0xFF434F41);
+	}
+
+	/** Red for warnings on a grey window, where bright red would glare. */
+	static final int WARNING = 0xFFAA0000;
+
+	/** Text in the dark grey Minecraft uses for labels inside a window, without a shadow. */
+	static void label(GuiGraphicsExtractor g, Font font, Component text, int cx, int y, int maxW) {
+		var line = font.split(text, maxW).getFirst();
+		g.text(font, line, cx - font.width(line) / 2, y, LABEL, false);
 	}
 
 	/**
@@ -67,30 +131,47 @@ public final class Gfx {
 	 * inventory reaches the bottom). The least important hints go first when the view is narrow.
 	 */
 	static void inventoryHints(GuiGraphicsExtractor g, Ctx c, AbstractContainerScreen<?> screen) {
-		Font font = Minecraft.getInstance().font;
 		boolean holding = !screen.getMenu().getCarried().isEmpty();
 		boolean creative = screen instanceof CreativeModeInventoryScreen;
 		java.util.List<Object[]> hints = new java.util.ArrayList<>();
 		hints.add(new Object[] {Pad.A, holding ? "Place" : "Pick up"});
-		hints.add(new Object[] {Pad.X, holding ? "Place one" : "Take half"});
+		String console = Station.name(screen);
+		if (console != null && !holding) hints.add(new Object[] {Pad.LT, console});
 		hints.add(new Object[] {Pad.B, "Close"});
+		hints.add(new Object[] {Pad.X, holding ? "Place one" : "Take half"});
 		if (!holding) hints.add(new Object[] {Pad.Y, "Quick move"});
 		hints.add(new Object[] {Pad.RT, "Drop one"});
 		hints.add(creative ? new Object[] {Pad.RB, "Next tab"} : new Object[] {Pad.RB, "Drop stack"});
-		int style = style(c), room = screen.width - 8;
-		MutableComponent line = Component.empty();
-		for (Object[] h : hints) {
-			MutableComponent next = line.copy().append(line.getSiblings().isEmpty() ? "" : "   ").append(button((Integer) h[0], style)).append(" " + h[1]);
-			if (font.width(next) > room) break;
-			line = next;
-		}
 		var acc = (dev.splitscreen.mixin.ContainerScreenAccessor) screen;
-		int w = font.width(line), x = (screen.width - w) / 2;
 		int bottom = screen.height - 14 - Split.hudLift();
-		int y = acc.ss$topPos() + acc.ss$imageHeight() <= bottom - 2 ? bottom : acc.ss$topPos() >= 16 ? 2 : -1;
+		int y = acc.ss$topPos() + acc.ss$imageHeight() <= bottom - 3 ? bottom : acc.ss$topPos() >= 18 ? 4 : -1;
 		if (y < 0) return; // the inventory fills the view: no room without covering slots
-		g.fill(x - 4, y - 2, x + w + 4, y + 11, 0xA0000000);
-		g.text(font, line, x, y, 0xFFFFFFFF);
+		hintBar(g, c, screen.width / 2, y, screen.width, hints);
+	}
+
+	/**
+	 * A row of button hints, {button, label} pairs (or {int[] buttons, label} for a pair like LB RB), centred
+	 * on cx in white with a shadow, as the console menus show them. Hints that don't fit in room are left
+	 * off the end, so put the important ones first. Returns the row's width.
+	 */
+	static int hintBar(GuiGraphicsExtractor g, Ctx c, int cx, int y, int room, java.util.List<Object[]> hints) {
+		Font font = Minecraft.getInstance().font;
+		int style = style(c);
+		MutableComponent line = Component.empty();
+		boolean first = true;
+		for (Object[] h : hints) {
+			MutableComponent icons = Component.empty();
+			if (h[0] instanceof int[] several) for (int b : several) icons.append(button(b, style));
+			else icons.append(button((Integer) h[0], style));
+			MutableComponent next = line.copy().append(first ? "" : "    ").append(icons).append(" " + h[1]);
+			if (font.width(next) > room - 8) break;
+			line = next;
+			first = false;
+		}
+		if (first) return 0;
+		int w = font.width(line);
+		g.text(font, line, cx - w / 2, y, 0xFFFFFFFF, true);
+		return w;
 	}
 
 	/** Name and colour in the corner of each view, and a join prompt while a spare controller is plugged in. */
@@ -98,11 +179,10 @@ public final class Gfx {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.gui.hud.isHidden() || mc.getDebugOverlay().showDebugScreen()) return;
 		Font font = mc.font;
-		if (Split.active()) {
+		if (Split.active() && Settings.nameTags()) {
 			String name = c.profile().name.isEmpty() ? "Player " + (c.slot + 1) : c.profile().name;
-			g.fill(2, 2, 6 + font.width(name) + 4, 14, 0x90000000);
-			g.fill(2, 2, 4, 14, COLORS[c.slot]);
-			g.text(font, name, 7, 4, 0xFFFFFFFF);
+			g.fill(2, 2, font.width(name) + 8, 14, 0x90000000); // a name tag's backing
+			g.text(font, name, 5, 4, 0xFFFFFFFF);
 		}
 		Pad spare = c == Split.P1 ? Split.joinablePad() : null;
 		if (spare != null) {
@@ -113,14 +193,17 @@ public final class Gfx {
 		}
 	}
 
-	/** Over a player's whole view while their controller is gone. */
+	/** Over a player's whole view while their controller is gone: a small window saying so. */
 	static void reconnect(GuiGraphicsExtractor g, Ctx c, int width, int height) {
 		Font font = Minecraft.getInstance().font;
 		g.nextStratum();
-		g.fill(0, 0, width, height, 0xC0000000);
-		g.blit(RenderPipelines.GUI_TEXTURED, CONTROLLER, width / 2 - 10, height / 2 - 30, 20, 43, 20, 16, 256, 256);
-		g.centeredText(font, Component.literal("Controller disconnected").withStyle(ChatFormatting.BOLD), width / 2, height / 2 - 8, COLORS[c.slot]);
-		g.centeredText(font, "Turn a controller on and press any button", width / 2, height / 2 + 6, 0xFFDDDDDD);
+		g.fill(0, 0, width, height, 0xA0000000);
+		Component line = Component.literal("Turn a controller on and press any button");
+		int w = Math.min(width - 8, font.width(line) + 24), h = 56;
+		int x = (width - w) / 2, y = (height - h) / 2;
+		window(g, font, Component.literal("Controller disconnected"), x, y, w, h);
+		g.blit(RenderPipelines.GUI_TEXTURED, CONTROLLER, width / 2 - 10, y + 19, 20, 43, 20, 16, 256, 256);
+		label(g, font, line, width / 2, y + 40, w - 8);
 	}
 
 	/** Controllable's connection toast. */

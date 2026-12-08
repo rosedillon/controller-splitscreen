@@ -300,9 +300,9 @@ final class Stress {
 			if (!slots.add(c.slot)) fail("two players in slot " + c.slot);
 			if (c.profile != null && !names.add(c.profile.name.toLowerCase())) fail("two players named " + c.profile.name);
 			if (c != Split.P1) {
-				boolean picking = c.connection == null && c.profile == null;
-				boolean connected = c.connection != null && c.connection.isConnected();
-				if (!picking && !connected && !c.leaving) fail(c.name() + " has a dead connection but is still on screen");
+				// No connection yet is fine: they're picking a profile, or their skin is still being looked up.
+				boolean dead = c.connection != null && !c.connection.isConnected();
+				if (dead && !c.leaving) fail(c.name() + " has a dead connection but is still on screen");
 				if (c.pad != null && !c.pad.connected()) fail(c.name() + " holds an unplugged controller");
 			}
 		}

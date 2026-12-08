@@ -104,6 +104,12 @@ abstract class MinecraftMixin {
 		}
 	}
 
+	// Chat with friends only, and blocking, are about strangers: players on this couch are never hidden from each other.
+	@Inject(method = {"isBlocked", "isFriendOnlyRestricted"}, at = @At("HEAD"), cancellable = true)
+	private void ss$localPlayersChat(java.util.UUID id, org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Boolean> cir) {
+		if (Split.isLocalPlayer(id)) cir.setReturnValue(false);
+	}
+
 	// One player's pause menu pauses everyone with "Pause everyone" on, and no one otherwise.
 	@WrapOperation(method = "runTick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Gui;isPausing()Z"))
 	private boolean ss$pause(Gui gui, Operation<Boolean> original) {

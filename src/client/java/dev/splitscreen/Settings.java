@@ -34,6 +34,10 @@ final class Settings {
 		return props().getProperty(key, fallback);
 	}
 
+	static void removePrefix(String prefix) {
+		props().keySet().removeIf(k -> ((String) k).startsWith(prefix));
+	}
+
 	/** Call save() after a batch of these. */
 	static void set(String key, String value) {
 		props().setProperty(key, value);
@@ -98,6 +102,16 @@ final class Settings {
 
 	static void setPauseEveryone(boolean on) {
 		set("pauseEveryone", String.valueOf(on));
+		save();
+	}
+
+	/** Each player's name in the corner of their view. */
+	static boolean nameTags() {
+		return Boolean.parseBoolean(get("nameTags", "true"));
+	}
+
+	static void setNameTags(boolean on) {
+		set("nameTags", String.valueOf(on));
 		save();
 	}
 

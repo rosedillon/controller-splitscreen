@@ -13,7 +13,7 @@ import net.minecraft.world.entity.player.Inventory;
  * Bindings drive the player's KeyMappings, so vanilla handles the actual gameplay; Split swaps the
  * KeyMapping state per player, so every pad only ever touches its own player.
  */
-final class Controls {
+public final class Controls {
 	private static final float LOOK_SPEED = 30F; // Entity.turn units per tick at full tilt (x0.15 = degrees)
 	/** The bindings hold() presses, by padHeld slot. */
 	private static final java.util.List<java.util.function.Function<Options, KeyMapping>> HELD = java.util.List.of(
@@ -39,6 +39,25 @@ final class Controls {
 		}
 	}
 
+	/**
+	 * The current player's button for a key binding, when they're on a controller, or null to keep the key's
+	 * own name. The controls screen always shows keys: it's where keyboard bindings are changed.
+	 */
+	public static net.minecraft.network.chat.@org.jspecify.annotations.Nullable Component buttonName(KeyMapping key) {
+		Ctx c = Split.current();
+		Minecraft mc = Minecraft.getInstance();
+		if (!c.onPad() || mc.gui.screen() instanceof net.minecraft.client.gui.screens.options.controls.KeyBindsScreen) return null;
+		Options o = mc.options;
+		Bind b = key == o.keyJump ? Bind.JUMP : key == o.keyShift ? Bind.SNEAK : key == o.keySprint ? Bind.SPRINT
+			: key == o.keyAttack ? Bind.ATTACK : key == o.keyUse ? Bind.USE : key == o.keyInventory ? Bind.INVENTORY
+			: key == o.keyDrop ? Bind.DROP : key == o.keySwapOffhand ? Bind.SWAP_HANDS : key == o.keyChat ? Bind.CHAT
+			: key == o.keyTogglePerspective ? Bind.PERSPECTIVE : key == o.keyPickItem ? Bind.PICK_BLOCK
+			: key == o.keyPlayerList ? Bind.PLAYER_LIST : null;
+		if (b != null) return Gfx.button(c.profile().bind(b), Gfx.style(c));
+		if (key == o.keyUp || key == o.keyDown || key == o.keyLeft || key == o.keyRight) return Gfx.button(Pad.L3, Gfx.style(c)); // the left stick
+		return null;
+	}
+
 	/** Once per client tick, with c current. */
 	static void tick(Ctx c) {
 		Pad pad = c.pad;
@@ -50,6 +69,7 @@ final class Controls {
 			return;
 		}
 		c.hadPad = true;
+		if (pad.active()) c.usingPad = true;
 		Screen screen = mc.gui.screen();
 		if (screen != null) {
 			java.util.Arrays.fill(c.padHeld, false); // setScreen already released every KeyMapping
@@ -60,6 +80,7 @@ final class Controls {
 		}
 		c.navScreen = null;
 		c.keyboard = null;
+		c.console = null;
 		c.cursorOn = false;
 		c.wasHoldingLeft = false;
 		if (mc.player == null) {
@@ -74,7 +95,7 @@ final class Controls {
 			return;
 		}
 		if (pad.pressed(p.bind(Bind.RADIAL))) {
-			c.radial = new Radial();
+			c.radial = new Radial(c.lastRadial);
 			return;
 		}
 

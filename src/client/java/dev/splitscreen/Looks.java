@@ -65,32 +65,124 @@ public final class Looks {
 
 	private Looks() {}
 
-	/** PlayerInfo.getSkin: dress a local profile in its picture and cape. Anyone else is left as they are. */
-	public static PlayerSkin dress(String name, PlayerSkin skin) {
-		Profile p = Profile.loaded(name);
-		if (p == null) return skin;
-		ClientAsset.Texture body = skin.body();
-		PlayerModelType model = skin.model();
-		if (Profile.SKIN_FILE.equals(p.skinFrom) && !p.skinFile.isEmpty()) {
-			ClientAsset.Texture picture = skinPicture(p.skinFile);
-			if (picture != null) {
-				body = picture;
-				model = p.slim ? PlayerModelType.SLIM : PlayerModelType.WIDE;
+	/** What a profile wears, as plain values, so the appearance screen can preview choices before making them. */
+	record Look(String skinFrom, String skinAccount, String skinFile, boolean slim, String cape) {
+		static Look of(Profile p) {
+			return new Look(p.skinFrom, p.skinAccount, p.skinFile, p.slim, p.cape);
+		}
+
+		Look withSkin(String from, String file, boolean slim) {
+			return new Look(from, this.skinAccount, file, slim, this.cape);
+		}
+
+		Look withCape(String cape) {
+			return new Look(this.skinFrom, this.skinAccount, this.skinFile, this.slim, cape);
+		}
+
+		void applyTo(Profile p) {
+			p.skinFrom = this.skinFrom;
+			p.skinAccount = this.skinAccount;
+			p.skinFile = this.skinFile;
+			p.slim = this.slim;
+			p.cape = this.cape;
+		}
+	}
+
+	/** One of Minecraft's own skins, by its path under textures/entity/player ("slim/alex"). */
+	record Builtin(String path, String label, PlayerSkin skin) {}
+
+	static final List<Builtin> BUILTINS = builtins();
+
+	private static List<Builtin> builtins() {
+		List<Builtin> out = new java.util.ArrayList<>();
+		for (String n : List.of("steve", "alex", "ari", "efe", "kai", "makena", "noor", "sunny", "zuri")) {
+			String label = Character.toUpperCase(n.charAt(0)) + n.substring(1);
+			// Steve is classic and Alex slim at heart; everyone else is listed classic first.
+			for (boolean slim : n.equals("alex") ? new boolean[] {true, false} : new boolean[] {false, true}) {
+				String path = (slim ? "slim/" : "wide/") + n;
+				ClientAsset.Texture body = new ClientAsset.ResourceTexture(Identifier.withDefaultNamespace("entity/player/" + path));
+				out.add(new Builtin(path, label + (slim ? " (slim)" : " (classic)"), new PlayerSkin(body, null, null, slim ? PlayerModelType.SLIM : PlayerModelType.WIDE, true)));
 			}
 		}
-		ClientAsset.Texture cape = skin.cape(), elytra = skin.elytra();
-		if (Profile.CAPE_NONE.equals(p.cape)) {
+		return List.copyOf(out);
+	}
+
+	static @Nullable Builtin builtin(String path) {
+		for (Builtin b : BUILTINS) if (b.path().equals(path)) return b;
+		return null;
+	}
+
+	/** PlayerInfo.getSkin: dress a local profile in its chosen skin and cape. Anyone else is left as they are. */
+	public static PlayerSkin dress(String name, PlayerSkin skin) {
+		Profile p = Profile.loaded(name);
+		return p == null ? skin : wear(Look.of(p), skin);
+	}
+
+	/**
+	 * A look as it would appear, for previews, on a player called name with this UUID. An account's skin is looked up (null until it arrives, then the
+	 * default skin for id stands in); everything else is local.
+	 */
+	static PlayerSkin preview(Look look, java.util.UUID id, String name) {
+		PlayerSkin base = net.minecraft.client.resources.DefaultPlayerSkin.get(id);
+		if (Profile.SKIN_ACCOUNT.equals(look.skinFrom())) {
+			String account = look.skinAccount().isBlank() ? name : look.skinAccount().trim();
+			if (account.isBlank()) account = null;
+			PlayerSkin found = account != null ? accountSkin(account) : null;
+			if (found != null) base = found;
+		}
+		return wear(look, base);
+	}
+
+	/** base, with a look's own skin (a picture or a built-in one) and cape put on it. */
+	private static PlayerSkin wear(Look look, PlayerSkin base) {
+		ClientAsset.Texture body = base.body();
+		PlayerModelType model = base.model();
+		if (Profile.SKIN_FILE.equals(look.skinFrom()) && !look.skinFile().isEmpty()) {
+			ClientAsset.Texture picture = skinPicture(look.skinFile());
+			if (picture != null) {
+				body = picture;
+				model = look.slim() ? PlayerModelType.SLIM : PlayerModelType.WIDE;
+			}
+		} else if (Profile.SKIN_BUILTIN.equals(look.skinFrom())) {
+			Builtin b = builtin(look.skinFile());
+			if (b != null) {
+				body = b.skin().body();
+				model = b.skin().model();
+			}
+		}
+		ClientAsset.Texture cape = base.cape(), elytra = base.elytra();
+		if (Profile.CAPE_NONE.equals(look.cape())) {
 			cape = null;
 			elytra = null;
-		} else if (!Profile.CAPE_ACCOUNT.equals(p.cape)) {
-			ClientAsset.Texture chosen = capeTexture(p.cape);
+		} else if (!Profile.CAPE_ACCOUNT.equals(look.cape())) {
+			ClientAsset.Texture chosen = capeTexture(look.cape());
 			if (chosen != null) {
 				cape = chosen;
 				elytra = null; // elytra wear the cape's pattern, as with a real cape
 			}
 		}
-		if (body == skin.body() && model == skin.model() && cape == skin.cape() && elytra == skin.elytra()) return skin;
-		return new PlayerSkin(body, cape, elytra, model, skin.secure());
+		if (body == base.body() && model == base.model() && cape == base.cape() && elytra == base.elytra()) return base;
+		return new PlayerSkin(body, cape, elytra, model, base.secure());
+	}
+
+	/** Account skins for previews, by lowercase name; empty when there's no such account. */
+	private static final Map<String, Optional<PlayerSkin>> ACCOUNT_SKINS = new HashMap<>();
+
+	private static @Nullable PlayerSkin accountSkin(String name) {
+		String key = name.toLowerCase(Locale.ROOT);
+		Optional<PlayerSkin> done = ACCOUNT_SKINS.get(key);
+		if (done != null) return done.orElse(null);
+		if (!LOADING.add("account:" + key)) return null;
+		Minecraft mc = Minecraft.getInstance();
+		Skins.fetch(name).thenCompose(v -> {
+			var props = Skins.found(name);
+			if (props == null || props.isEmpty()) return java.util.concurrent.CompletableFuture.completedFuture(Optional.<PlayerSkin>empty());
+			return mc.getSkinManager().get(new com.mojang.authlib.GameProfile(net.minecraft.core.UUIDUtil.createOfflinePlayerUUID(name), name, props));
+		}).whenCompleteAsync((skin, error) -> {
+			LOADING.remove("account:" + key);
+			ACCOUNT_SKINS.put(key, skin != null ? skin : Optional.empty());
+		}, mc);
+		return null;
 	}
 
 	static @Nullable Cape cape(String hash) {
@@ -99,7 +191,7 @@ public final class Looks {
 	}
 
 	static String capeLabel(String value) {
-		if (Profile.CAPE_ACCOUNT.equals(value)) return "From the skin's account";
+		if (Profile.CAPE_ACCOUNT.equals(value)) return "Account's own";
 		if (Profile.CAPE_NONE.equals(value)) return "None";
 		Cape c = cape(value);
 		return c != null ? c.name() : "None";
@@ -125,8 +217,13 @@ public final class Looks {
 	}
 
 	private static ClientAsset.@Nullable Texture skinPicture(String file) {
+		Optional<ClientAsset.Texture> done = LOADED.get("skin:" + file);
+		if (done != null) return done.orElse(null); // this runs for every player drawn, every frame: skip the disk
 		Path path = SKINS.resolve(file).normalize();
-		if (!path.startsWith(SKINS)) return null; // a hand-edited "../" name
+		if (!path.startsWith(SKINS) || !Files.isRegularFile(path)) { // a hand-edited "../" name, or a picture since removed
+			LOADED.put("skin:" + file, Optional.empty()); // until the folder is looked at again (forget)
+			return null;
+		}
 		return texture("skin:" + file, "skins/" + generation + "/" + safe(file), path, "https://textures.minecraft.net/texture/none", true);
 	}
 

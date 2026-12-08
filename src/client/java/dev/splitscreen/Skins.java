@@ -25,6 +25,8 @@ public final class Skins {
 
 	/** Lowercase profile name to the lowercase account its skin comes from ("" for none). Set as players join. */
 	private static final Map<String, String> SOURCE = new ConcurrentHashMap<>();
+	/** Lowercase profile name to the UUID its key gives it, so a renamed profile keeps its inventory. */
+	private static final Map<String, java.util.UUID> IDS = new ConcurrentHashMap<>();
 
 	private Skins() {}
 
@@ -32,7 +34,13 @@ public final class Skins {
 	static CompletableFuture<Void> prepare(Profile p) {
 		String account = p.skinAccountName();
 		SOURCE.put(p.name.toLowerCase(Locale.ROOT), account != null ? account.toLowerCase(Locale.ROOT) : "");
+		if (p.local()) IDS.put(p.name.toLowerCase(Locale.ROOT), p.id());
 		return account != null ? fetch(account) : CompletableFuture.completedFuture(null);
+	}
+
+	/** An account's textures once looked up, or null. */
+	static @org.jspecify.annotations.Nullable PropertyMap found(String name) {
+		return FOUND.get(name.toLowerCase(Locale.ROOT));
 	}
 
 	/** Looks up the account's textures, or finishes straight away if already known. Never fails. */
@@ -71,10 +79,12 @@ public final class Skins {
 		return false;
 	}
 
-	/** Server thread, at login: the profile with the borrowed textures, or unchanged. */
+	/** Server thread, at login: the profile with its own UUID and the borrowed textures, or unchanged. */
 	public static GameProfile apply(GameProfile profile) {
 		String key = profile.name().toLowerCase(Locale.ROOT);
 		boolean signedIn = !profile.properties().isEmpty(); // a real account (player 1) has its own skin already
+		java.util.UUID id = IDS.get(key);
+		if (id != null && !signedIn && !id.equals(profile.id())) profile = new GameProfile(id, profile.name(), profile.properties());
 		String source = SOURCE.get(key);
 		if (source == null) source = signedIn ? null : key; // not a local profile: only offline players borrow by name
 		if (source == null) return profile;

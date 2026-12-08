@@ -36,7 +36,7 @@ final class ControllersScreen extends OptionsSubScreen {
 		this.rows.clear();
 		this.padCount = Split.pads().size();
 		for (Ctx c : Split.all()) {
-			this.list.addHeader(Component.literal("Player " + (c.slot + 1)).withColor(Gfx.COLORS[c.slot]));
+			this.list.addHeader(Component.literal("Player " + (c.slot + 1)));
 			Button pad = Button.builder(Component.empty(), b -> {
 				this.waiting = c;
 				this.armed = false;

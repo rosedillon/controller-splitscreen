@@ -3,6 +3,7 @@ package dev.splitscreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -60,6 +61,10 @@ final class Keyboard {
 		if (this.shift && Character.isLetter(ch)) this.shift = false; // one capital, like a phone
 	}
 
+	/** Keys are Minecraft's own buttons. */
+	private static final net.minecraft.resources.Identifier KEY = net.minecraft.resources.Identifier.withDefaultNamespace("widget/button"),
+		KEY_LIT = net.minecraft.resources.Identifier.withDefaultNamespace("widget/button_highlighted");
+
 	void draw(GuiGraphicsExtractor g, Ctx c, Screen screen) {
 		Font font = Minecraft.getInstance().font;
 		int keyW = Math.min(24, (screen.width - 12) / 10), keyH = 16, gap = 2;
@@ -68,14 +73,15 @@ final class Keyboard {
 		var focused = Menus.focused(screen);
 		// Stay out of the way of the box being typed in (chat lives at the bottom).
 		boolean top = focused instanceof AbstractWidget fw && fw.getY() > screen.height / 2;
-		int y = top ? 4 : screen.height - h - 4;
+		int y = top ? 8 : screen.height - h - 12;
 		g.nextStratum();
-		g.fill(x - 4, y - 4, x + w + 4, y + h, 0xE0101010);
+		Gfx.panel(g, x - 6, y - 6, w + 12, h + 16);
 
 		if (focused instanceof EditBox box) { // what you've typed so far, since the box itself may be hidden
 			String text = font.plainSubstrByWidth(box.getValue(), w - 12, true) + "_";
-			g.fill(x, y, x + w, y + 14, 0xFF000000);
-			g.text(font, text, x + 3, y + 3, 0xFFFFFFFF);
+			g.fill(x, y, x + w, y + 14, 0xFFA0A0A0); // a text box, as Minecraft draws one
+			g.fill(x + 1, y + 1, x + w - 1, y + 13, 0xFF000000);
+			g.text(font, text, x + 4, y + 3, 0xFFE0E0E0);
 		}
 		int ky = y + 18;
 		for (int r = 0; r < 5; r++) {
@@ -84,9 +90,9 @@ final class Keyboard {
 				int kx = x + start * keyW;
 				boolean selected = r == this.row && (r < 4 ? k == this.col : k == bottomKey());
 				boolean on = r == 4 && k == 0 && this.shift;
-				g.fill(kx + 1, ky, kx + span * keyW - 1, ky + keyH, selected ? 0xFFFFFFFF : on ? 0xFF5A7DBA : 0xFF3A3A3A);
+				g.blitSprite(RenderPipelines.GUI_TEXTURED, selected ? KEY_LIT : KEY, kx, ky, span * keyW, keyH);
 				String label = r < 4 ? String.valueOf((this.shift ? SHIFTED : KEYS)[r].charAt(k)) : BOTTOM[k];
-				g.centeredText(font, label, kx + span * keyW / 2, ky + 4, selected ? 0xFF000000 : 0xFFFFFFFF);
+				g.centeredText(font, label, kx + span * keyW / 2, ky + 4, on ? 0xFFFFFF55 : 0xFFFFFFFF);
 			}
 			ky += keyH + gap;
 		}
@@ -96,6 +102,6 @@ final class Keyboard {
 			.append(Gfx.button(Pad.Y, style)).append(" Space  ")
 			.append(Gfx.button(Pad.START, style)).append(" Enter  ")
 			.append(Gfx.button(Pad.B, style)).append(" Close");
-		g.centeredText(font, hints, x + w / 2, ky + 1, 0xFFCCCCCC);
+		g.text(font, hints, x + w / 2 - font.width(hints) / 2, ky + 1, Gfx.LABEL, false);
 	}
 }

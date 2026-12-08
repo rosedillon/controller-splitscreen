@@ -37,6 +37,12 @@ final class ViewOptions {
 		return values;
 	}
 
+	/** One value in the game right now, without reading the rest. */
+	static Object current(int i) {
+		Options o = Minecraft.getInstance().options;
+		return get(i == GUI_SCALE ? o.guiScale() : i == RENDER_DISTANCE ? o.renderDistance() : options(o)[i]);
+	}
+
 	/** Exchange the game's values with these (self-inverse, like Ctx.swap). */
 	static void swap(Object[] values) {
 		OptionInstance<?>[] options = options(Minecraft.getInstance().options);

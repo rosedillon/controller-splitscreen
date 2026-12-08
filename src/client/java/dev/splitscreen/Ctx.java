@@ -56,11 +56,25 @@ public final class Ctx {
 	int lastHurt;
 	/** Has had a controller, so losing it means "reconnect" rather than "never had one". */
 	boolean hadPad;
+	/** Player 1 last touched their controller rather than the mouse. */
+	boolean usingPad;
 	// menus
 	@Nullable Screen navScreen;
 	int navDir = -2, navHold;
+	/** The stick was pushing the menu pointer last frame: when it lets go, the pointer settles onto a slot. */
+	boolean pointerMoving;
 	@Nullable Keyboard keyboard;
 	@Nullable Radial radial;
+	/** A console-style screen (crafting, stonecutter, loom, trading), while it's standing in for the window. */
+	@Nullable Station console;
+
+	public boolean inConsole() {
+		return this.console != null;
+	}
+	/** Open the next inventory straight into crafting (the quick wheel's Crafting). */
+	boolean craftNext;
+	/** The quick wheel's last pick, where it opens next time. */
+	int lastRadial;
 	/** Per-player view options (extra players only; see ViewOptions). Swapped like everything below. */
 	Object @Nullable [] viewOptions;
 	boolean fromMenu; // buttons held while leaving a menu stay ignored until released
@@ -123,7 +137,13 @@ public final class Ctx {
 		this.capturing = false;
 		this.lastHurt = 0;
 		this.hadPad = false;
+		this.console = null;
+		this.craftNext = false;
+		this.pointerMoving = false;
+		this.lastRadial = 0;
 		this.navScreen = null;
+		this.navDir = -2;
+		this.navHold = 0;
 		this.keyboard = null;
 		this.radial = null;
 		this.cameraType = net.minecraft.client.CameraType.FIRST_PERSON;
@@ -147,6 +167,11 @@ public final class Ctx {
 	/** This player's renderer while it is not current (extra players only). */
 	GameRenderer storedRenderer() {
 		return this.gameRenderer;
+	}
+
+	/** Playing on a controller right now, so hints show its buttons. Extra players always are. */
+	boolean onPad() {
+		return this.pad != null && (this != Split.P1 || this.usingPad);
 	}
 
 	public Profile profile() {

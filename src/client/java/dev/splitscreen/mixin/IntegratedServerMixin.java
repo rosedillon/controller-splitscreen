@@ -2,7 +2,6 @@ package dev.splitscreen.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.mojang.authlib.GameProfile;
-import net.minecraft.core.UUIDUtil;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import dev.splitscreen.Split;
 import net.minecraft.client.server.IntegratedServer;
@@ -25,9 +24,6 @@ abstract class IntegratedServerMixin {
 	/** Hosting as a local profile (Split.p1Local): that profile owns the world, with its cheats and LAN controls. */
 	@ModifyArg(method = "<init>", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/server/IntegratedServer;setSingleplayerProfile(Lcom/mojang/authlib/GameProfile;)V"))
 	private GameProfile ss$hostAs(GameProfile account) {
-		String local = Split.p1Local();
-		Split.hostingAs = local;
-		Split.prepareHostSkin();
-		return local != null ? UUIDUtil.createOfflineProfile(local) : account;
+		return Split.hostProfile(account);
 	}
 }
