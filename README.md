@@ -1,6 +1,6 @@
 <div align="center">
 
-<b>Warning this is stupid AI slop, it solved a problem that I had WARNING IT IS SEVERE SLOP<\b>
+<b>Warning this is stupid AI slop, it solved a problem that I had WARNING IT IS SEVERE SLOP</b>
 
 ![Controller Splitscreen](docs/promo/banner.jpg)
 
