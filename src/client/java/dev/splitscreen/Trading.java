@@ -72,11 +72,11 @@ final class Trading extends Station {
 	private void trade(boolean all) {
 		MerchantOffer o = this.menu.getOffers().get(this.at);
 		if (o.isOutOfStock()) {
-			this.say(Component.literal("Out of stock"));
+			this.fail(Component.literal("Out of stock"));
 			return;
 		}
 		if (holding(this.menu)) {
-			this.say(Component.literal("Put down what you're holding first"));
+			this.fail(Component.literal("Put down what you're holding first"));
 			return;
 		}
 		this.menu.setSelectionHint(this.at);
@@ -84,11 +84,11 @@ final class Trading extends Station {
 		Minecraft.getInstance().getConnection().send(new ServerboundSelectTradePacket(this.at));
 		Slot result = this.menu.getSlot(2);
 		if (result.getItem().isEmpty()) {
-			this.say(Component.literal("You can't afford that"));
+			this.fail(Component.literal("You can't afford that"));
 			return;
 		}
 		if (all ? !takeAll(this.menu, result) : !takeOne(this.menu, result)) {
-			this.say(Component.literal("Your inventory is full"));
+			this.fail(Component.literal("Your inventory is full"));
 			return;
 		}
 		this.made();

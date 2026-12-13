@@ -148,7 +148,7 @@ final class Hints {
 		Slot under = Menus.slotAt(screen, x, y);
 		boolean outside = x < acc.ss$leftPos() || y < acc.ss$topPos() || x >= acc.ss$leftPos() + acc.ss$imageWidth() || y >= acc.ss$topPos() + acc.ss$imageHeight();
 		List<Object[]> out = new ArrayList<>();
-		String console = Station.name(screen);
+		String console = Station.name(c, screen);
 		if (carried.isEmpty()) {
 			if (under != null && under.hasItem()) {
 				boolean result = !under.mayPlace(under.getItem()); // a result slot: crafting, smelting, trading...

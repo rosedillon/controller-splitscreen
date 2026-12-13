@@ -50,18 +50,16 @@ public final class Gfx {
 		return c.pad != null ? c.pad.iconStyle() : 0;
 	}
 
+	private static final Identifier POINTER = Identifier.fromNamespaceAndPath("splitscreen", "container/pointer"),
+		SMALL_POINTER = Identifier.fromNamespaceAndPath("splitscreen", "container/small_pointer");
+
 	/**
-	 * The console pointer: a white cross with a shadow, open in the middle so the item under it still shows.
-	 * Minecraft's own hover shading marks the slot.
+	 * Legacy4J's console pointer, 16 gui pixels square on the point: its sharper art when the view is 1080 window
+	 * pixels tall (Legacy4J's FHD), its small one otherwise. Minecraft's own hover shading marks the slot.
 	 */
 	static void cursor(GuiGraphicsExtractor g, net.minecraft.client.gui.screens.Screen screen, int x, int y) {
-		for (int pass = 0; pass < 2; pass++) {
-			int o = pass == 0 ? 1 : 0, col = pass == 0 ? 0xC0000000 : 0xFFFFFFFF;
-			g.fill(x - 1 + o, y - 8 + o, x + 1 + o, y - 3 + o, col);
-			g.fill(x - 1 + o, y + 3 + o, x + 1 + o, y + 8 + o, col);
-			g.fill(x - 8 + o, y - 1 + o, x - 3 + o, y + 1 + o, col);
-			g.fill(x + 3 + o, y - 1 + o, x + 8 + o, y + 1 + o, col);
-		}
+		boolean fhd = Math.round(Minecraft.getInstance().getWindow().getHeight() / 180F) * 180 == 1080;
+		g.blitSprite(RenderPipelines.GUI_TEXTURED, fhd ? POINTER : SMALL_POINTER, x - 8, y - 8, 16, 16);
 	}
 
 	// Minecraft's container colours: the grey of every inventory window, its bevels, and its slots.
@@ -131,7 +129,7 @@ public final class Gfx {
 	 * inventory reaches the bottom). The least important hints go first when the view is narrow.
 	 */
 	static void inventoryHints(GuiGraphicsExtractor g, Ctx c, AbstractContainerScreen<?> screen) {
-		java.util.List<Object[]> hints = c.profile().contextHints ? Hints.inventory(c, screen) : fixedHints(screen);
+		java.util.List<Object[]> hints = c.profile().contextHints ? Hints.inventory(c, screen) : fixedHints(c, screen);
 		var acc = (dev.splitscreen.mixin.ContainerScreenAccessor) screen;
 		int bottom = screen.height - 14 - Split.hudLift();
 		int y = acc.ss$topPos() + acc.ss$imageHeight() <= bottom - 3 ? bottom : acc.ss$topPos() >= 18 ? 4 : -1;
@@ -140,11 +138,11 @@ public final class Gfx {
 	}
 
 	/** The same hints whatever the pointer is on, for players who turn the changing ones off. */
-	private static java.util.List<Object[]> fixedHints(AbstractContainerScreen<?> screen) {
+	private static java.util.List<Object[]> fixedHints(Ctx c, AbstractContainerScreen<?> screen) {
 		boolean holding = !screen.getMenu().getCarried().isEmpty();
 		java.util.List<Object[]> hints = new java.util.ArrayList<>();
 		hints.add(new Object[] {Pad.A, holding ? "Place" : "Pick up"});
-		String console = Station.name(screen);
+		String console = Station.name(c, screen);
 		if (console != null && !holding) hints.add(new Object[] {Pad.LT, console});
 		hints.add(new Object[] {Pad.B, "Close"});
 		hints.add(new Object[] {Pad.X, holding ? "Place one" : "Take half"});
@@ -183,6 +181,7 @@ public final class Gfx {
 	static void hud(GuiGraphicsExtractor g, Ctx c) {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.gui.hud.isHidden() || mc.getDebugOverlay().showDebugScreen()) return;
+		Ping.draw(g, mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
 		Font font = mc.font;
 		int top = 2;
 		if (Split.active() && Settings.nameTags()) {
@@ -191,6 +190,7 @@ public final class Gfx {
 			g.text(font, name, 5, 4, 0xFFFFFFFF);
 			top = 16;
 		}
+		top = coords(g, c, top);
 		paperDoll(g, c, top);
 		Pad spare = c == Split.P1 ? Split.joinablePad() : null;
 		if (c.onPad() && c.profile().contextHints) Hints.drawWorld(g, c, mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight(), spare != null ? 16 : 0);
@@ -200,6 +200,31 @@ public final class Gfx {
 			g.fill(x - 3, y - 2, x + w + 3, y + 12, 0x90000000);
 			g.text(font, hint, x, y, 0xFFFFFFFF);
 		}
+	}
+
+	/** A cut-down F3 for one view: where you are, which way you face and the biome. Returns the y below it. */
+	private static int coords(GuiGraphicsExtractor g, Ctx c, int top) {
+		Minecraft mc = Minecraft.getInstance();
+		var player = mc.player;
+		if (!c.coords || player == null || mc.level == null) return top;
+		var pos = player.blockPosition();
+		var dir = player.getDirection();
+		String biome = mc.level.getBiome(pos).unwrapKey()
+			.map(k -> Component.translatable(net.minecraft.util.Util.makeDescriptionId("biome", k.identifier())).getString()).orElse("?");
+		String[] lines = {
+			"X " + pos.getX() + "  Y " + pos.getY() + "  Z " + pos.getZ(),
+			"Facing " + dir.getName().substring(0, 1).toUpperCase(java.util.Locale.ROOT) + dir.getName().substring(1),
+			biome
+		};
+		int w = 0;
+		for (String s : lines) w = Math.max(w, mc.font.width(s));
+		int y = top + 2;
+		g.fill(2, y - 2, w + 8, y + lines.length * 10 + 1, 0x90000000);
+		for (String s : lines) {
+			g.text(mc.font, s, 5, y, 0xFFFFFFFF);
+			y += 10;
+		}
+		return y + 2;
 	}
 
 	/**

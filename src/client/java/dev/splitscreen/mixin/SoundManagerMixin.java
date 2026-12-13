@@ -17,7 +17,10 @@ abstract class SoundManagerMixin {
 	@Inject(method = "play", at = @At("HEAD"), cancellable = true)
 	private void ss$dedupe(SoundInstance instance, CallbackInfoReturnable<SoundEngine.PlayResult> cir) {
 		if (Audio.duplicate(instance)) cir.setReturnValue(SoundEngine.PlayResult.NOT_STARTED);
-		else Audio.started(instance);
+		else {
+			Audio.started(instance);
+			Audio.felt(instance);
+		}
 	}
 
 	@Inject(method = "queueTickingSound", at = @At("HEAD"))

@@ -36,19 +36,37 @@ final class Keyboard {
 		if (pad.pressed(Pad.A)) {
 			if (this.row < 4) type(screen, (this.shift ? SHIFTED : KEYS)[this.row].charAt(this.col));
 			else switch (bottomKey()) {
-				case 0 -> this.shift = !this.shift;
-				case 1 -> type(screen, ' ');
-				case 2 -> Menus.key(screen, Menus.BACKSPACE, 0);
+				case 0 -> this.shift();
+				case 1 -> this.space(screen);
+				case 2 -> this.backspace(screen);
 				default -> c.keyboard = null;
 			}
 		}
-		if (pad.pressed(Pad.X)) Menus.key(screen, Menus.BACKSPACE, 0);
-		if (pad.pressed(Pad.Y)) type(screen, ' ');
-		if (pad.pressed(Pad.LT)) this.shift = !this.shift;
+		if (pad.pressed(Pad.X)) this.backspace(screen);
+		if (pad.pressed(Pad.Y)) this.space(screen);
+		if (pad.pressed(Pad.LT)) this.shift();
 		if (pad.pressed(Pad.LB)) Menus.key(screen, Menus.LEFT, 0);
 		if (pad.pressed(Pad.RB)) Menus.key(screen, Menus.RIGHT, 0);
 		if (pad.pressed(Pad.START)) Menus.key(screen, Menus.ENTER, 0); // send the chat message, next sign line...
-		if (pad.pressed(Pad.B)) c.keyboard = null;
+		if (pad.pressed(Pad.B)) {
+			Menus.sound("back");
+			c.keyboard = null;
+		}
+	}
+
+	private void shift() {
+		this.shift = !this.shift;
+		Menus.sound(this.shift ? "shift_lock" : "shift_unlock");
+	}
+
+	private void space(Screen screen) {
+		type(screen, ' ');
+		Menus.sound("space");
+	}
+
+	private void backspace(Screen screen) {
+		Menus.key(screen, Menus.BACKSPACE, 0);
+		Menus.sound("backspace");
 	}
 
 	private int bottomKey() {

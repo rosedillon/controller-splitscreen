@@ -451,13 +451,13 @@ final class Crafting extends Station {
 		AbstractContainerMenu menu = screen.getMenu();
 		if (!(menu instanceof AbstractCraftingMenu crafting) || mc.gameMode == null || mc.player == null) return false;
 		if (!menu.getCarried().isEmpty()) {
-			this.say(Component.literal("Put down what you're holding first"));
+			this.fail(Component.literal("Put down what you're holding first"));
 			return false;
 		}
 		Map<Item, Integer> stock = new HashMap<>(this.have);
 		Item[] items = fill(p, stock);
 		if (!complete(p, items)) {
-			this.say(Component.literal("Missing ingredients"));
+			this.fail(Component.literal("Missing ingredients"));
 			return false;
 		}
 
@@ -465,7 +465,7 @@ final class Crafting extends Station {
 		List<Slot> grid = crafting.getInputGridSlots();
 		for (Slot s : grid) if (s.hasItem()) click(menu, s.index, 0, ContainerInput.QUICK_MOVE);
 		if (grid.stream().anyMatch(Slot::hasItem)) { // no room for them: filling around them would swap stacks
-			this.say(Component.literal("Your inventory is full"));
+			this.fail(Component.literal("Your inventory is full"));
 			return false;
 		}
 

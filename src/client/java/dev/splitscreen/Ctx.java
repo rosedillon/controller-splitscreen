@@ -73,6 +73,8 @@ public final class Ctx {
 	}
 	/** Open the next inventory straight into crafting (the quick wheel's Crafting). */
 	boolean craftNext;
+	/** The quick wheel's Coordinates: position, facing and biome in the corner of this player's view. */
+	boolean coords;
 	/** Game tick the paper doll shows until (see Gfx.paperDoll). */
 	long dollUntil;
 	/** The quick wheel's last pick, where it opens next time. */
@@ -80,7 +82,8 @@ public final class Ctx {
 	/** Per-player view options (extra players only; see ViewOptions). Swapped like everything below. */
 	Object @Nullable [] viewOptions;
 	boolean fromMenu; // buttons held while leaving a menu stay ignored until released
-	float scrollAcc;
+	/** Ticks the right stick has been scrolling, and the left stick tilted (for Legacy4J's light-tilt slot hop). */
+	int scrollHold, tilt;
 	final boolean[] padHeld = new boolean[16];
 
 	// swapped with Minecraft
@@ -135,8 +138,10 @@ public final class Ctx {
 		this.sprintToggled = false;
 		this.wasHoldingLeft = false;
 		this.fromMenu = false;
-		this.scrollAcc = 0;
+		this.scrollHold = 0;
+		this.tilt = 0;
 		this.capturing = false;
+		this.coords = false;
 		this.lastHurt = 0;
 		this.hadPad = false;
 		this.console = null;

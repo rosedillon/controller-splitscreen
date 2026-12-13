@@ -95,7 +95,7 @@ public final class Controls {
 			return;
 		}
 		if (pad.pressed(p.bind(Bind.RADIAL))) {
-			c.radial = new Radial(c.lastRadial);
+			c.radial = new Radial(c);
 			return;
 		}
 
@@ -139,7 +139,26 @@ public final class Controls {
 			if (hurt > c.lastHurt) pad.rumble(0.8F, 0.6F, 250);
 			c.lastHurt = hurt;
 			if (mc.gameMode != null && mc.gameMode.isDestroying()) pad.rumble(0.05F, 0.2F, 70); // a light buzz while mining
+			// Drawing a bow, crossbow or trident tightens in the use trigger, with a click when it's fully drawn.
+			var anim = mc.player.getUseItem().getUseAnimation();
+			if (mc.player.isUsingItem() && (anim == net.minecraft.world.item.ItemUseAnimation.BOW || anim == net.minecraft.world.item.ItemUseAnimation.CROSSBOW || anim == net.minecraft.world.item.ItemUseAnimation.TRIDENT)) {
+				int drawn = mc.player.getTicksUsingItem();
+				float pull = Math.min(drawn / 20F, 1F);
+				boolean leftTrigger = p.bind(Bind.USE) == Pad.LT;
+				pad.rumbleTriggers(leftTrigger ? 0.1F + 0.3F * pull : 0, leftTrigger ? 0 : 0.1F + 0.3F * pull, 80);
+				if (drawn == 20) pad.rumble(0.15F, 0.35F, 60);
+			}
 		}
+	}
+
+	/** MultiPlayerGameMode.destroyBlock, with the breaking player current: a firm tap as the block gives, in the attack trigger too. */
+	public static void blockBroken() {
+		Ctx c = Split.current();
+		Minecraft mc = Minecraft.getInstance();
+		if (c.pad == null || !c.onPad() || !c.profile().rumble || mc.player == null || mc.player.getAbilities().instabuild) return;
+		c.pad.rumble(0.2F, 0.45F, 90);
+		boolean rightTrigger = c.profile().bind(Bind.ATTACK) == Pad.RT;
+		c.pad.rumbleTriggers(rightTrigger ? 0 : 0.5F, rightTrigger ? 0.5F : 0, 120);
 	}
 
 	/** Every frame, with c current: camera and cursor need to be smooth, not 20 Hz. */
@@ -152,14 +171,6 @@ public final class Controls {
 		if (screen != null) {
 			if (c.keyboard != null) return;
 			Menus.moveCursor(c, pad, screen, ticks);
-			// Whole steps only: some screens treat any scroll amount as one notch.
-			c.scrollAcc += -pad.ry() * 0.5F * ticks;
-			int steps = (int) c.scrollAcc;
-			if (steps != 0) {
-				c.scrollAcc -= steps;
-				double[] at = Menus.scrollPoint(c, screen);
-				screen.mouseScrolled(at[0], at[1], 0, steps);
-			}
 			return;
 		}
 		if (c.radial != null) return; // the right stick is pointing at the wheel

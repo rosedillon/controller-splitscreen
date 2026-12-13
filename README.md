@@ -36,16 +36,18 @@ It works for one person too. Every menu, inventory and part of the game can be p
 ### Controller support
 
 - Xbox, PlayStation, Switch Pro, Joy-Con, 8BitDo and any other controller SDL recognises will work, and the button icons match the controller you're holding.
-- Ordinary menus are navigated with the d-pad, with a soft click as the selection moves. Sliders change as soon as you press left or right.
-- In inventories the left stick moves a pointer like the one on the consoles. It slows down over slots so it's easy to stop on one, and settles onto the slot when you let go. The d-pad moves one slot at a time.
+- Ordinary menus are navigated with the d-pad and make the console editions' sounds: one as the selection moves, one when you go back, one for sliders and scrolling, and one when you try to craft or trade something you can't. Sliders change as soon as you press left or right.
+- In inventories the left stick moves a pointer like the one on the consoles. A light tilt hops to the next slot, a full push moves it freely, and it settles onto a slot when you let go. It starts on your first hotbar slot and stays close to the window. The d-pad moves one slot at a time.
 - Crafting is laid out as on the consoles: category tabs along the top, a row of everything that category makes, the grid and result underneath, and your inventory beside them. A crafting table opens straight into it, and LT opens it from your inventory. When a recipe has several versions, such as every colour of bed, they stack above and below it and you pick one with up and down. Recipes you can't make yet are greyed out and missing ingredients show red in the grid. Holding A keeps crafting, and Y crafts as many as you can. It works for every recipe, unlocked or not, on any server.
-- The stonecutter, loom and villager trading have console-style screens too. The stonecutter has a tab for each kind of stone you're carrying and a row of what it can be cut into. The loom shows every pattern drawn on your banner in your dye, with up and down to change the dye and LB / RB to change the banner. Trading lists the villager's offers with their prices, greys out the ones you can't afford and shows the villager's level. LT switches back to the normal screen from any of them.
+- The stonecutter, loom and villager trading have console-style screens too. The stonecutter has a tab for each kind of stone you're carrying and a row of what it can be cut into. The loom shows every pattern drawn on your banner in your dye, with up and down to change the dye and LB / RB to change the banner. Trading lists the villager's offers with their prices, greys out the ones you can't afford and shows the villager's level. LT switches back to the normal screen from any of them. A player who would rather have the vanilla windows can turn the console screens off in their settings.
 - Hints along the bottom of a menu show what each button does, and they change with what you're doing. In the game they say what the triggers will do to whatever you're looking at (Mine, Place, Eat, Open, Trade, Ride), and in an inventory they change with the slot under the pointer (Pick up, Place all, Swap, Equip). Each player can turn these off.
 - A small figure of your character appears in the top left while you sneak, sprint, swim, glide or fly, like the paper doll on the consoles. It can be turned off too.
 - Prompts such as "Press Left Shift to dismount" name your controller's button instead of a key.
 - An on-screen keyboard for chat, signs, books and text boxes appears inside that player's own view.
-- The quick wheel, on d-pad down, has crafting, camera, quick-chat phrases, chat, commands, screenshot, hide HUD, advancements, skin and cape, and drop stack. Tap the button and pick with A, or hold it, point with the right stick and let go. It opens on whatever you picked last.
-- The controller rumbles when you take damage, buzzes lightly while you mine, and taps each time you craft.
+- The quick wheel, on d-pad down, has crafting, camera, quick-chat phrases, ping, cheats, chat, commands, screenshot, hide HUD, coordinates, advancements, skin and cape, and drop stack. Tap the button and pick with A, or hold it, point with the right stick and let go. It opens on whatever you picked last, and each player can choose which actions their wheel shows.
+- Ping marks whatever you're looking at, a block or a mob, in every player's view for ten seconds, in your seat's colour with the distance. If it's off screen it waits at the edge on the side it's on.
+- Cheats on the quick wheel work in your own worlds whether or not cheats are allowed: teleport to a friend, bring everyone to you, make it day, clear the weather, switch between creative and survival, heal and feed, and a game rules wheel that turns keep inventory, the daylight and weather cycles, mob spawning, mob griefing, friendly fire, fire damage and TNT on or off.
+- The controller rumbles when you take damage, buzzes lightly while you mine, gives a firm tap as a block breaks and taps each time you craft. You feel explosions, lightning, a warden, a creeper about to blow and a totem saving you, stronger the closer they are and on the side they come from. A fish biting your line gives a tug. On an Xbox controller the triggers rumble too: the attack trigger as a block breaks, and the use trigger tightens as you draw a bow.
 
 ### Profiles
 
@@ -81,9 +83,11 @@ Fabric API isn't required, but the mod works alongside it.
 3. The new player picks a profile, or makes one, and joins straight away.
 4. To leave, that player chooses Save and Quit from their own pause menu. Everyone else keeps playing.
 
+Next time, Continue on the title screen opens the world you played last. When a friend presses Start, the profile picker starts on whoever sat in that seat last time, so A gets them straight back in.
+
 Everything else is under Pause → Splitscreen. It shows a card for each player with their figure, name and controller, and has buttons for your skin, cape and name, your controller settings, the layout, swapping views, controllers, HUD height, "Pause everyone" and the name shown in each player's corner.
 
-Controller settings has three tabs, switched with LB / RB: how the controller feels, which button does what, and your view.
+Controller settings has four tabs, switched with LB / RB: how the controller feels, which button does what, what's on your quick wheel, and your view.
 
 ## Default controls
 
@@ -172,5 +176,5 @@ The trailer and the release graphics are made in the game as well. `runSplitscre
 ## Credits
 
 - The controller button icons, the connection toast and the SDL button layout come from [Controllable](https://github.com/MrCrayfish/Controllable) by MrCrayfish, used under the MIT License.
-- The console layouts for crafting, the stonecutter, the loom and trading are based on [Legacy4J](https://github.com/Wilyicaro/Legacy-Minecraft) by Wilyicaro. None of its code or art is used.
+- The console layouts for crafting, the stonecutter, the loom and trading are based on [Legacy4J](https://github.com/Wilyicaro/Legacy-Minecraft) by Wilyicaro. The menu pointer, its art, speeds, repeat timing and dead zones are taken from Legacy4J.
 - Made by Dillon Rose.

@@ -23,7 +23,7 @@ final class PlayerSettingsScreen extends OptionsSubScreen {
 	private static final String[] ICONS = {
 		"Match controller", "Generic", "PlayStation 5", "PlayStation 4", "PlayStation 3", "Xbox One", "Xbox 360", "Switch Joy-Cons", "Switch Pro", "GameCube", "Steam"
 	};
-	private static final String[] TABS = {"Controller", "Buttons", "View"};
+	private static final String[] TABS = {"Controller", "Buttons", "Wheel", "View"};
 
 	private final Ctx self = Split.current();
 	private final Ctx c;
@@ -58,7 +58,7 @@ final class PlayerSettingsScreen extends OptionsSubScreen {
 		header.defaultCellSetting().alignHorizontallyCenter();
 		header.addChild(new StringWidget(this.title, this.font));
 		LinearLayout row = LinearLayout.horizontal().spacing(0);
-		for (int i = 0; i < TABS.length; i++) this.tabButtons[i] = row.addChild(new TabLabel(i, Math.min(96, (this.width - 24) / 3)));
+		for (int i = 0; i < TABS.length; i++) this.tabButtons[i] = row.addChild(new TabLabel(i, Math.min(96, (this.width - 24) / TABS.length)));
 		header.addChild(row);
 		this.layout.addToHeader(header);
 	}
@@ -125,6 +125,7 @@ final class PlayerSettingsScreen extends OptionsSubScreen {
 		switch (this.tab) {
 			case 0 -> this.controllerTab();
 			case 1 -> this.buttonsTab();
+			case 2 -> this.wheelTab();
 			default -> this.viewTab();
 		}
 		this.refresh();
@@ -173,6 +174,8 @@ final class PlayerSettingsScreen extends OptionsSubScreen {
 		CycleButton<Boolean> hints = CycleButton.onOffBuilder(p.contextHints).create(Component.literal("Button hints"), (b, v) -> p.contextHints = v);
 		CycleButton<Boolean> doll = CycleButton.onOffBuilder(p.paperDoll).create(Component.literal("Paper doll"), (b, v) -> p.paperDoll = v);
 		this.list.addSmall(hints, doll);
+		CycleButton<Boolean> console = CycleButton.onOffBuilder(p.consoleScreens).create(Component.literal("Console screens"), (b, v) -> p.consoleScreens = v);
+		this.list.addSmall(console, null);
 	}
 
 	private void buttonsTab() {
@@ -196,6 +199,25 @@ final class PlayerSettingsScreen extends OptionsSubScreen {
 		}
 		if (previous != null) this.list.addSmall(previous, null);
 		this.list.addBig(Button.builder(Component.literal("Reset to defaults"), x -> this.p.resetBinds()).build());
+	}
+
+	/** Which actions are on this player's quick wheel. */
+	private void wheelTab() {
+		this.list.addHeader(Component.literal("What your quick wheel shows"));
+		CycleButton<Boolean> previous = null;
+		for (String action : Radial.actions()) {
+			CycleButton<Boolean> b = CycleButton.onOffBuilder(!this.p.wheelOff.contains(action)).create(Component.literal(action), (x, on) -> {
+				if (on) this.p.wheelOff.remove(action);
+				else this.p.wheelOff.add(action);
+				this.c.lastRadial = 0;
+			});
+			if (previous == null) previous = b;
+			else {
+				this.list.addSmall(previous, b);
+				previous = null;
+			}
+		}
+		if (previous != null) this.list.addSmall(previous, null);
 	}
 
 	private void viewTab() {

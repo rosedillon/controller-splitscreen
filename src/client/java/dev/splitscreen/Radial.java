@@ -37,11 +37,14 @@ final class Radial {
 			Controls.click(Minecraft.getInstance().options.keyInventory);
 		}),
 		new Item("Camera", Items.SPYGLASS, r -> Controls.click(Minecraft.getInstance().options.keyTogglePerspective)),
-		new Item("Quick chat", Items.OAK_SIGN, r -> r.open(PHRASES)),
+		new Item("Quick chat", Items.OAK_SIGN, r -> r.open("Quick chat", PHRASES)),
+		new Item("Ping", Items.TARGET, r -> Ping.drop(Split.current())),
+		new Item("Cheats", Items.NETHER_STAR, r -> r.openCheats()),
 		new Item("Chat", Items.WRITABLE_BOOK, r -> Controls.click(Minecraft.getInstance().options.keyChat)),
 		new Item("Commands", Items.COMMAND_BLOCK, r -> Controls.click(Minecraft.getInstance().options.keyCommand)),
 		new Item("Screenshot", Items.PAINTING, r -> screenshot()),
 		new Item("Hide HUD", Items.GLASS, r -> Minecraft.getInstance().gui.hud.toggle()),
+		new Item("Coordinates", Items.MAP, r -> Split.current().coords ^= true),
 		new Item("Advancements", Items.KNOWLEDGE_BOOK, r -> Controls.click(Minecraft.getInstance().options.keyAdvancements)),
 		new Item("Skin and cape", Items.LEATHER_CHESTPLATE, r -> {
 			Ctx c = Split.current();
@@ -54,22 +57,117 @@ final class Radial {
 	);
 	private static final int HOLD_TICKS = 6;
 
-	private List<Item> items = MAIN;
+	/** This player's wheel: MAIN without what they've switched off (all of it, if they've switched off everything). */
+	private final List<Item> main;
+	private List<Item> items;
+	private String title = "";
 	private int selected;
 	private int age, frames;
 	private boolean held = true; // opened by pressing the wheel button, which may still be down
 
-	Radial(int lastPick) {
-		this.selected = Math.floorMod(lastPick, MAIN.size());
+	Radial(Ctx c) {
+		List<Item> mine = MAIN.stream().filter(i -> !c.profile().wheelOff.contains(i.label())).toList();
+		this.main = this.items = mine.isEmpty() ? MAIN : mine;
+		this.selected = Math.floorMod(c.lastRadial, this.main.size());
+	}
+
+	/** Every action the wheel can hold, for the settings. */
+	static List<String> actions() {
+		return MAIN.stream().map(Item::label).toList();
 	}
 
 	private static Item phrase(String text, ItemLike icon) {
 		return new Item(text, icon, r -> say(text));
 	}
 
-	private void open(List<Item> sub) {
+	private void open(String title, List<Item> sub) {
+		this.title = title;
 		this.items = sub;
 		this.selected = 0;
+	}
+
+	// ---- cheats: run on our own world's server, so they work whether or not the world allows cheats ----
+
+	private static String me() {
+		var player = Minecraft.getInstance().player;
+		return player != null ? player.getName().getString() : "";
+	}
+
+	private static void tell(String text) {
+		Minecraft.getInstance().gui.hud.getChat().addClientSystemMessage(Component.literal(text));
+	}
+
+	private void openCheats() {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.getSingleplayerServer() == null) {
+			tell("Cheats only work in your own worlds");
+			return;
+		}
+		boolean creative = mc.gameMode != null && mc.gameMode.getPlayerMode() == net.minecraft.world.level.GameType.CREATIVE;
+		this.open("Cheats", List.of(
+			new Item("Teleport to a friend", Items.ENDER_PEARL, r -> r.openFriends()),
+			new Item("Bring everyone here", Items.ENDER_EYE, r -> {
+				for (String name : friends().keySet()) Stress.command("tp " + name + " " + me());
+			}),
+			new Item("Make it day", Items.CLOCK, r -> Stress.command("time set day")),
+			new Item("Clear weather", Items.SUNFLOWER, r -> Stress.command("weather clear")),
+			new Item(creative ? "Survival mode" : "Creative mode", creative ? Items.IRON_PICKAXE : Items.GRASS_BLOCK,
+				r -> Stress.command("gamemode " + (creative ? "survival " : "creative ") + me())),
+			new Item("Heal and feed", Items.GOLDEN_APPLE, r -> {
+				Stress.command("effect give " + me() + " minecraft:instant_health 1 10 true");
+				Stress.command("effect give " + me() + " minecraft:saturation 1 20 true");
+			}),
+			new Item("Game rules", Items.BOOK, r -> r.openRules())
+		));
+	}
+
+	/** The other local players in the world, by their in-world name, with their label. */
+	private static java.util.Map<String, String> friends() {
+		java.util.Map<String, String> out = new java.util.LinkedHashMap<>();
+		for (Ctx o : Split.all()) {
+			var player = Split.playerOf(o);
+			if (o != Split.current() && player != null) out.put(player.getName().getString(), o.name());
+		}
+		return out;
+	}
+
+	private void openFriends() {
+		var friends = friends();
+		if (friends.isEmpty()) {
+			tell("Nobody else is playing");
+			return;
+		}
+		List<Item> list = new java.util.ArrayList<>();
+		friends.forEach((name, label) -> list.add(new Item(label, Items.PLAYER_HEAD, r -> Stress.command("tp " + me() + " " + name))));
+		this.open("Teleport to", list);
+	}
+
+	private record Rule(String label, net.minecraft.world.level.gamerules.GameRule<Boolean> rule, ItemLike icon) {}
+
+	private static final List<Rule> RULES = List.of(
+		new Rule("Keep inventory", net.minecraft.world.level.gamerules.GameRules.KEEP_INVENTORY, Items.TOTEM_OF_UNDYING),
+		new Rule("Daylight cycle", net.minecraft.world.level.gamerules.GameRules.ADVANCE_TIME, Items.CLOCK),
+		new Rule("Weather cycle", net.minecraft.world.level.gamerules.GameRules.ADVANCE_WEATHER, Items.WATER_BUCKET),
+		new Rule("Mob spawning", net.minecraft.world.level.gamerules.GameRules.SPAWN_MOBS, Items.ZOMBIE_HEAD),
+		new Rule("Mob griefing", net.minecraft.world.level.gamerules.GameRules.MOB_GRIEFING, Items.CREEPER_HEAD),
+		new Rule("Friendly fire", net.minecraft.world.level.gamerules.GameRules.PVP, Items.IRON_SWORD),
+		new Rule("Fire damage", net.minecraft.world.level.gamerules.GameRules.FIRE_DAMAGE, Items.FLINT_AND_STEEL),
+		new Rule("TNT explodes", net.minecraft.world.level.gamerules.GameRules.TNT_EXPLODES, Items.TNT)
+	);
+
+	private void openRules() {
+		var server = Minecraft.getInstance().getSingleplayerServer();
+		if (server == null) return;
+		var rules = server.getGameRules();
+		List<Item> list = new java.util.ArrayList<>();
+		for (Rule rule : RULES) {
+			boolean on = rules.get(rule.rule());
+			list.add(new Item(rule.label() + ": " + (on ? "on" : "off"), rule.icon(), r -> {
+				server.execute(() -> rules.set(rule.rule(), !on, server));
+				tell(rule.label() + " is now " + (on ? "off" : "on"));
+			}));
+		}
+		this.open("Game rules", list);
 	}
 
 	/** Once per tick while open, with c current. */
@@ -83,7 +181,7 @@ final class Radial {
 		}
 		if (pad.pressed(Pad.RIGHT)) this.selected = Math.floorMod(this.selected + 1, this.items.size());
 		if (pad.pressed(Pad.LEFT)) this.selected = Math.floorMod(this.selected - 1, this.items.size());
-		if (this.selected != before) Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), 1.8F, 0.15F));
+		if (this.selected != before) Menus.sound("focus");
 
 		int button = c.profile().bind(Controls.Bind.RADIAL);
 		boolean releasedAfterHold = this.held && pad.released(button) && this.age > HOLD_TICKS;
@@ -92,12 +190,15 @@ final class Radial {
 			this.pick(c);
 			return;
 		}
-		if (pad.pressed(Pad.B) || (pad.pressed(button) && !this.held)) c.radial = null;
+		if (pad.pressed(Pad.B) || (pad.pressed(button) && !this.held)) {
+			Menus.sound("back");
+			c.radial = null;
+		}
 	}
 
 	private void pick(Ctx c) {
 		List<Item> before = this.items;
-		if (before == MAIN) c.lastRadial = this.selected;
+		if (before == this.main) c.lastRadial = this.selected;
 		this.items.get(this.selected).action().accept(this);
 		Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), 1.2F, 0.4F));
 		if (this.items == before) c.radial = null; // done, unless it opened a sub-wheel
@@ -140,7 +241,7 @@ final class Radial {
 		Component a = Component.empty().append(Gfx.button(Pad.A, Gfx.style(c)));
 		g.text(font, a, cx - font.width(a) / 2, ty + 1, 0xFFFFFFFF, false);
 		g.pose().popMatrix();
-		if (this.items != MAIN) g.centeredText(font, "Quick chat", cx, y - 11, 0xFFFFFFFF);
+		if (this.items != this.main) g.centeredText(font, this.title, cx, y - 11, 0xFFFFFFFF);
 	}
 
 	private static void say(String text) {
@@ -153,6 +254,7 @@ final class Radial {
 		Minecraft mc = Minecraft.getInstance();
 		var target = Split.presentTarget() != null ? Split.presentTarget() : mc.gameRenderer.mainRenderTarget();
 		Ctx c = Split.current(); // the save finishes on an IO thread, after this player's turn is over
+		Menus.sound("screenshot");
 		Screenshot.grab(mc.gameDirectory, target, msg -> mc.execute(() -> Split.runIfPresent(c, () -> mc.gui.hud.getChat().addClientSystemMessage(msg))));
 	}
 }

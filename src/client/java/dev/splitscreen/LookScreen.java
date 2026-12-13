@@ -291,7 +291,7 @@ final class LookScreen extends Screen {
 
 		private void go(int d) {
 			this.step.accept(d);
-			Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), d < 0 ? 0.9F : 1.1F, 0.4F));
+			Menus.sound("scroll");
 		}
 
 		@Override

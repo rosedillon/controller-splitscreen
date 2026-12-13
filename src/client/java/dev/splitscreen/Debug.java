@@ -352,9 +352,13 @@ final class Debug {
 				if (standing) Split.LOG.info("debug: getting out of a boat with toggle sneak left the player standing");
 				else Split.LOG.error("debug: after getting out of the boat: riding={} sneaking={}", as0(() -> mc.player.isPassenger()), as0(() -> Split.current().sneakToggled));
 				tap(Pad.R3); // now sneak, for the paper doll
+				as(0, () -> { Split.current().coords = true; }); // and the quick wheel's Coordinates beside it
+				as(0, () -> Ping.drop(Split.current())); // and a ping, seen in every view
 			}
 			case 1032 -> shot("25-paper-doll-and-hints");
 			case 1034 -> tap(Pad.R3);
+			case 1036 -> mc.gui.setScreen(new net.minecraft.client.gui.screens.TitleScreen());
+			case 1038 -> shot("26-title-continue");
 			case 1040 -> {
 				Split.LOG.info("debug: done {} sounds: {} duplicates dropped, {} moved to another player", Split.debugDescribe(), Audio.dropped, Audio.moved);
 				Split.setP1Local(null);

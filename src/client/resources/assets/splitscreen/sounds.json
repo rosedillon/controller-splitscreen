@@ -1,0 +1,65 @@
+{
+	"focus": {
+		"sounds": [
+			{
+				"name": "splitscreen:focus"
+			}
+		]
+	},
+	"back": {
+		"sounds": [
+			{
+				"name": "splitscreen:back"
+			}
+		]
+	},
+	"scroll": {
+		"sounds": [
+			{
+				"name": "splitscreen:scroll"
+			}
+		]
+	},
+	"craft_fail": {
+		"sounds": [
+			{
+				"name": "splitscreen:craft_fail"
+			}
+		]
+	},
+	"space": {
+		"sounds": [
+			{
+				"name": "splitscreen:space"
+			}
+		]
+	},
+	"backspace": {
+		"sounds": [
+			{
+				"name": "splitscreen:backspace"
+			}
+		]
+	},
+	"shift_lock": {
+		"sounds": [
+			{
+				"name": "splitscreen:shift_lock"
+			}
+		]
+	},
+	"shift_unlock": {
+		"sounds": [
+			{
+				"name": "splitscreen:shift_unlock"
+			}
+		]
+	},
+	"screenshot": {
+		"sounds": [
+			{
+				"name": "splitscreen:screenshot"
+			}
+		]
+	}
+}

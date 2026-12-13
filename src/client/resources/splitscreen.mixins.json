@@ -9,6 +9,7 @@
 		"ContainerHideMixin",
 		"ContainerScreenAccessor",
 		"CreativeScreenInvoker",
+		"GameModeMixin",
 		"GlCopyFixMixin",
 		"GuiMixin",
 		"GuiRendererMixin",
@@ -38,7 +39,8 @@
 		"TitleScreenMixin",
 		"TutorialMixin",
 		"WindowAccessor",
-		"WindowMixin"
+		"WindowMixin",
+		"WorldLoadMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

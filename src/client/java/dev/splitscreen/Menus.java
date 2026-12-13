@@ -30,8 +30,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * Controller menus. Ordinary screens use vanilla's own arrow-key focus (which already knows about lists,
  * scrolling and tabs), with sliders moved straight from left and right. Inventories get the console
- * pointer: the stick moves it freely, slowing over slots and settling onto one when let go, and the
- * d-pad hops from slot to slot.
+ * pointer: the stick moves it freely, a light tilt hops to the next slot, it settles onto a slot when let go,
+ * and the d-pad hops from slot to slot. Timings, speeds and dead zones follow Legacy4J (Wilyicaro/Legacy-Minecraft).
  */
 final class Menus {
 	// {scancode, keycode}: screens check the first, text boxes the second.
@@ -40,8 +40,8 @@ final class Menus {
 		ENTER = {InputConstants.KEY_RETURN, 0x0D}, BACKSPACE = {InputConstants.KEY_BACKSPACE, 0x08},
 		ESCAPE = {InputConstants.KEY_ESCAPE, 0x1B}, TAB = {InputConstants.KEY_TAB, 0x09};
 	private static final int[][] ARROWS = {UP, DOWN, LEFT, RIGHT};
-	/** The pointer's top speed, in gui pixels per tick, and how much it slows over a slot so it's easy to stop on. */
-	private static final float CURSOR_SPEED = 9F, OVER_SLOT = 0.55F;
+	/** Legacy4J's dead zones: the left stick as a d-pad, and the right stick scrolling. */
+	private static final float STICK_NAV = 0.25F, STICK_SCROLL = 0.34F;
 
 	private Menus() {}
 
@@ -71,13 +71,13 @@ final class Menus {
 			return d;
 		}
 		if (d < 0) return -1;
-		c.navHold++;
-		return c.navHold >= 8 && c.navHold % 3 == 0 ? d : -1;
+		return Layout.repeats(++c.navHold) ? d : -1;
 	}
 
 	private static int rawDirection(Pad pad, boolean stick) {
 		float lx = stick ? pad.lx() : 0, ly = stick ? pad.ly() : 0;
-		boolean stickX = Math.abs(lx) > 0.5F && Math.abs(lx) >= Math.abs(ly), stickY = Math.abs(ly) > 0.5F && !stickX;
+		boolean pushed = Math.max(Math.abs(lx), Math.abs(ly)) >= STICK_NAV;
+		boolean stickX = pushed && Math.abs(lx) >= Math.abs(ly), stickY = pushed && !stickX;
 		return pad.down(Pad.UP) || (stickY && ly < 0) ? 0
 			: pad.down(Pad.DOWN) || (stickY && ly > 0) ? 1
 			: pad.down(Pad.LEFT) || (stickX && lx < 0) ? 2
@@ -105,17 +105,36 @@ final class Menus {
 			return;
 		}
 		if (c.capturing) return;
+		scroll(c, pad, screen);
 		if (c.console != null && screen instanceof AbstractContainerScreen<?> s) {
 			c.cursorOn = false;
 			if (pad.pressed(Pad.LT)) c.console = null; // back to the ordinary window
 			else c.console.tick(pad, s);
-			if (pad.pressed(Pad.B) || pad.pressed(Pad.START)) key(screen, ESCAPE, 0);
+			if (pad.pressed(Pad.B) || pad.pressed(Pad.START)) back(screen);
 			return;
 		}
 		List<int[]> points = screen instanceof AbstractContainerScreen<?> ? points(screen) : null;
 		if (points != null || widgets(screen).isEmpty()) pointer(c, pad, screen, points);
 		else focus(c, pad, screen);
-		if (pad.pressed(Pad.B) || pad.pressed(Pad.START)) key(screen, ESCAPE, 0);
+		if (pad.pressed(Pad.B) || pad.pressed(Pad.START)) back(screen);
+	}
+
+	private static void back(Screen screen) {
+		sound("back");
+		key(screen, ESCAPE, 0);
+	}
+
+	/** The right stick scrolls a notch at a time, repeating while held, like Legacy4J. */
+	private static void scroll(Ctx c, Pad pad, Screen screen) {
+		float rx = pad.rx(), ry = pad.ry();
+		if (Math.abs(ry) < STICK_SCROLL || Math.abs(ry) <= Math.abs(rx)) {
+			c.scrollHold = 0;
+			return;
+		}
+		if (!Layout.repeats(c.scrollHold++)) return;
+		double[] at = scrollPoint(c, screen);
+		screen.mouseScrolled(at[0], at[1], 0, ry < 0 ? 1 : -1);
+		sound("scroll");
 	}
 
 	/** Chat, signs and books are nothing but typing, so their keyboard opens by itself. */
@@ -182,12 +201,23 @@ final class Menus {
 		} finally {
 			acc.ss$setCanChange(was);
 		}
-		tick(1.2F);
+		sound("scroll");
 	}
 
-	/** The quiet click of moving through a menu. */
+	/** The console's sound for moving through a menu. */
 	static void tick(float pitch) {
-		Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK.value(), pitch, 0.1F));
+		sound("focus");
+	}
+
+	/**
+	 * One of Legacy4J's console menu sounds (assets/splitscreen/sounds.json): focus, back, scroll, craft_fail, space,
+	 * backspace, shift_lock, shift_unlock or screenshot. Played as Legacy4J plays them, with a slight random pitch.
+	 */
+	static void sound(String name) {
+		var random = net.minecraft.client.resources.sounds.SoundInstance.createUnseededRandom();
+		Minecraft.getInstance().getSoundManager().play(new net.minecraft.client.resources.sounds.SimpleSoundInstance(
+			net.minecraft.resources.Identifier.fromNamespaceAndPath("splitscreen", name), net.minecraft.sounds.SoundSource.UI, 1F,
+			1F + (random.nextFloat() - 0.5F) / 10, random, false, 0, net.minecraft.client.resources.sounds.SoundInstance.Attenuation.NONE, 0, 0, 0, true));
 	}
 
 	static @Nullable GuiEventListener focused(ContainerEventHandler parent) {
@@ -258,11 +288,18 @@ final class Menus {
 	private static void pointer(Ctx c, Pad pad, Screen screen, @Nullable List<int[]> points) {
 		boolean used = pad.firstPressed() >= 0 || Math.abs(pad.lx()) > 0.5F || Math.abs(pad.ly()) > 0.5F;
 		if (c == Split.P1 && !c.cursorOn && !used) return; // player 1 is on the mouse until they touch the controller
-		if (!c.cursorOn) { // first look: start on the slot nearest the middle
-			int[] start = points != null && !points.isEmpty() ? nearest(points, screen.width / 2.0, screen.height / 2.0) : new int[] {screen.width / 2, screen.height / 2};
+		if (!c.cursorOn) { // first look: start on the first hotbar slot, else the slot nearest the middle
+			int[] start = firstHotbarSlot(screen);
+			if (start == null) start = points != null && !points.isEmpty() ? nearest(points, screen.width / 2.0, screen.height / 2.0) : new int[] {screen.width / 2, screen.height / 2};
 			moveTo(c, screen, start);
 		}
 		int dir = direction(c, pad, false); // the stick moves the pointer freely, in moveCursor
+		// Legacy4J: a light tilt over a slot, still light 50 ms (a tick) later, hops to the next slot once.
+		float lx = pad.lx(), ly = pad.ly(), tilt = Math.max(Math.abs(lx), Math.abs(ly));
+		c.tilt = tilt >= STICK_NAV ? c.tilt + 1 : 0;
+		if (dir < 0 && c.tilt == 2 && tilt >= 0.3625F && tilt < 0.475F && highlightRect(screen, (int) c.cursorX, (int) c.cursorY) != null) {
+			dir = Math.abs(lx) >= Math.abs(ly) ? (lx < 0 ? 2 : 3) : (ly < 0 ? 0 : 1);
+		}
 		int[] next = dir >= 0 && points != null ? Layout.step(points, (int) c.cursorX, (int) c.cursorY, dir) : null;
 		if (next != null) {
 			moveTo(c, screen, next);
@@ -330,6 +367,30 @@ final class Menus {
 		if (c.wasHoldingLeft) screen.mouseDragged(button(c, InputConstants.MOUSE_BUTTON_LEFT, 0), dx, dy); // spreading a stack across slots
 	}
 
+	/** The middle of the player's first hotbar slot, if this window shows it. */
+	private static int @Nullable [] firstHotbarSlot(Screen screen) {
+		if (!(screen instanceof AbstractContainerScreen<?> s)) return null;
+		var acc = (dev.splitscreen.mixin.ContainerScreenAccessor) s;
+		for (Slot slot : s.getMenu().slots) {
+			if (slot.isActive() && slot.getContainerSlot() == 0 && slot.container instanceof net.minecraft.world.entity.player.Inventory) {
+				return new int[] {acc.ss$leftPos() + slot.x + 8, acc.ss$topPos() + slot.y + 8};
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Where the pointer may go: Legacy4J's limit, the window plus 20 across and 10 down so a click can still land
+	 * outside it. Creative's tabs sit above and below the window, as Legacy4J's tab offsets allow for.
+	 */
+	private static int[] limits(Screen screen) {
+		if (!(screen instanceof AbstractContainerScreen<?> s)) return new int[] {0, 0, screen.width - 1, screen.height - 1};
+		var acc = (dev.splitscreen.mixin.ContainerScreenAccessor) s;
+		int x0 = acc.ss$leftPos(), y0 = acc.ss$topPos(), x1 = x0 + acc.ss$imageWidth(), y1 = y0 + acc.ss$imageHeight();
+		int padY = screen instanceof CreativeModeInventoryScreen ? 32 : 10;
+		return new int[] {Math.max(0, x0 - 20), Math.max(0, y0 - padY), Math.min(screen.width - 1, x1 + 20), Math.min(screen.height - 1, y1 + padY)};
+	}
+
 	private static int[] nearest(List<int[]> points, double x, double y) {
 		int[] best = points.getFirst();
 		for (int[] p : points) if (dist(p, x, y) < dist(best, x, y)) best = p;
@@ -341,15 +402,14 @@ final class Menus {
 	}
 
 	/**
-	 * The stick moves the pointer, every frame so it's smooth: gently at a light push, quickly at a full one, and
-	 * slower over a slot so it's easy to stop on. Let go over a slot or button and it settles onto its middle.
+	 * The stick moves the pointer, every frame so it's smooth, with Legacy4J's speeds (Layout.pointer). Let go over
+	 * a slot or button and it settles onto its middle.
 	 */
 	static void moveCursor(Ctx c, Pad pad, Screen screen, float ticks) {
 		if (!c.cursorOn || c.console != null) return;
 		if (!(screen instanceof AbstractContainerScreen<?>) && !widgets(screen).isEmpty()) return; // focus screens
-		float lx = pad.lx(), ly = pad.ly();
-		float push = (float) Math.min(1, Math.hypot(lx, ly));
-		if (push == 0) {
+		double[] move = Layout.pointer(pad.lx(), pad.ly(), ticks * 50);
+		if (move[0] == 0 && move[1] == 0) {
 			if (c.pointerMoving) {
 				c.pointerMoving = false;
 				int[] r = highlightRect(screen, (int) c.cursorX, (int) c.cursorY);
@@ -358,12 +418,9 @@ final class Menus {
 			return;
 		}
 		c.pointerMoving = true;
-		float speed = CURSOR_SPEED * push * ticks; // times the stick below: the push counts twice, so a light one is fine control
-		if (highlightRect(screen, (int) c.cursorX, (int) c.cursorY) != null) speed *= OVER_SLOT;
-		double dx = lx * speed, dy = ly * speed;
-		double x = Math.clamp(c.cursorX + dx, 0, screen.width - 1), y = Math.clamp(c.cursorY + dy, 0, screen.height - 1);
-		dx = x - c.cursorX;
-		dy = y - c.cursorY;
+		int[] lim = limits(screen);
+		double x = Math.clamp(c.cursorX + move[0], lim[0], lim[2]), y = Math.clamp(c.cursorY + move[1], lim[1], lim[3]);
+		double dx = x - c.cursorX, dy = y - c.cursorY;
 		c.cursorX = x;
 		c.cursorY = y;
 		screen.mouseMoved(c.cursorX, c.cursorY);

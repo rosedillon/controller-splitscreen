@@ -86,6 +86,11 @@ public final class Pad {
 		if (handle != 0) SDLGamepad.SDL_RumbleGamepad(handle, (short) (int) (low * 0xFFFF), (short) (int) (high * 0xFFFF), millis);
 	}
 
+	/** Strength 0..1 for the motors in the left and right triggers (Xbox One and later; ignored by others). */
+	public void rumbleTriggers(float left, float right, int millis) {
+		if (handle != 0) SDLGamepad.SDL_RumbleGamepadTriggers(handle, (short) (int) (left * 0xFFFF), (short) (int) (right * 0xFFFF), millis);
+	}
+
 	/** The game only starts SDL's video subsystem; switch on gamepads too (lazily, once SDL is surely loaded). */
 	private static void init() {
 		tried = true;

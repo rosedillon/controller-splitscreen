@@ -20,5 +20,10 @@ abstract class TitleScreenMixin extends Screen {
 	private void ss$controllers(CallbackInfo ci) {
 		this.addRenderableWidget(Split.controllersButton(this, 4, 4));
 		this.addRenderableWidget(Split.whoButton(this, 4, 28));
+		var resume = Split.continueButton(this);
+		if (resume != null) {
+			this.addRenderableWidget(resume);
+			this.setInitialFocus(resume); // A on a controller starts it
+		}
 	}
 }

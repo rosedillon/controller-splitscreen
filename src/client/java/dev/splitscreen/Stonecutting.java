@@ -100,16 +100,16 @@ final class Stonecutting extends Station {
 	/** Stone into the cutter (unless it's already there), the cut chosen, and the result taken: once, or the lot. */
 	private void cut(Stone stone, Cut cut, boolean all) {
 		if (holding(this.menu)) {
-			this.say(Component.literal("Put down what you're holding first"));
+			this.fail(Component.literal("Put down what you're holding first"));
 			return;
 		}
 		Slot input = this.menu.getSlot(StonecutterMenu.INPUT_SLOT), result = this.menu.getSlot(StonecutterMenu.RESULT_SLOT);
 		if (input.hasItem() && !input.getItem().is(stone.item()) && !clear(this.menu, input)) {
-			this.say(Component.literal("Your inventory is full"));
+			this.fail(Component.literal("Your inventory is full"));
 			return;
 		}
 		if (!input.hasItem() && !put(this.menu, s -> s.is(stone.item()), input, false)) {
-			this.say(Component.literal("You've run out"));
+			this.fail(Component.literal("You've run out"));
 			return;
 		}
 		if (this.menu.getSelectedRecipeIndex() != cut.button()) button(this.menu, cut.button());
@@ -125,13 +125,13 @@ final class Stonecutting extends Station {
 		if (result.getItem().isEmpty()) {
 			if (this.ticks - this.waitSince > 20) {
 				this.waiting = false;
-				this.say(Component.literal("Can't cut that"));
+				this.fail(Component.literal("Can't cut that"));
 			}
 			return;
 		}
 		this.waiting = false;
 		if (this.waitingAll ? !takeAll(this.menu, result) : !takeOne(this.menu, result)) {
-			this.say(Component.literal("Your inventory is full"));
+			this.fail(Component.literal("Your inventory is full"));
 			return;
 		}
 		this.made();

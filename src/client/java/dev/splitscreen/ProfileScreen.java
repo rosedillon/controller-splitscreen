@@ -85,6 +85,8 @@ final class ProfileScreen extends Screen implements Menus.PadScreen {
 	}
 
 	private int firstFree() {
+		int last = this.entries.indexOf(Settings.get("lastProfile." + this.slot, "")); // whoever had this seat last time
+		if (last >= 0 && this.pickable(this.entries.get(last))) return last;
 		for (int i = 0; i < this.entries.size(); i++) if (this.pickable(this.entries.get(i))) return i;
 		return this.entries.size() - 1;
 	}

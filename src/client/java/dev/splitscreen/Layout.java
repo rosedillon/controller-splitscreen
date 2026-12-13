@@ -56,6 +56,31 @@ final class Layout {
 		return best;
 	}
 
+	/**
+	 * Legacy4J's held-button timing: one step on the press, then after 300 ms one every 100 ms. Counted in ticks:
+	 * held is 0 on the tick it's pressed.
+	 */
+	static boolean repeats(int held) {
+		return held == 0 || held >= 6 && held % 2 == 0;
+	}
+
+	/**
+	 * How far Legacy4J's console pointer moves, in gui pixels, for a stick position over some milliseconds: a
+	 * quarter of a pixel a millisecond at a full push, along one of 16 directions, a little slower on the diagonals,
+	 * and slower still up and down at a light push. X has a dead zone of 0.25, Y of 0.35.
+	 */
+	static double[] pointer(double sx, double sy, double ms) {
+		// ControllerManager.updateBindings, legacyCursor branch, at its default interface sensitivity (0.5).
+		double ax = Math.abs(sx), ay = Math.abs(sy);
+		double step = Math.hypot(sx, sy) > 0.09 ? Math.PI / 8 : Math.PI / 4;
+		double snap = Math.round(Math.atan2(sy, sx) / step) * step;
+		double x = Math.cos(snap) * ax, y = Math.sin(snap) * ay;
+		double perMs = 0.25 * ms * (1 - 0.6 * Math.max(Math.abs(x) + Math.abs(y) - 1, 0) * 1.41);
+		double mx = ax > 0.25 ? (ax < 0.04 ? 0.04 * Math.signum(x) : x * perMs) : 0;
+		double my = ay > 0.35 ? (ay < 0.04 ? 0.04 * Math.signum(y) : y * perMs * (0.5 + 0.5 * ay)) : 0;
+		return new double[] {mx, my};
+	}
+
 	public static void main(String[] args) {
 		for (int n = 1; n <= 4; n++) {
 			for (boolean vertical : new boolean[] {false, true}) {
@@ -88,6 +113,16 @@ final class Layout {
 		check(java.util.Arrays.equals(step(grid, 36, 0, 3), new int[] {120, 0}), "right reaches the button");
 		check(step(grid, 0, 0, 0) == null && step(grid, 0, 0, 2) == null, "nothing past the edge");
 		check(java.util.Arrays.equals(step(grid, 36, 18, 0), new int[] {36, 0}), "up prefers straight over diagonal");
+		check(repeats(0) && !repeats(1) && !repeats(5) && repeats(6) && !repeats(7) && repeats(8), "300 ms, then every 100 ms");
+		double[] full = pointer(1, 0, 50);
+		check(Math.abs(full[0] - 12.5) < 1e-9 && full[1] == 0, "full push right: 12.5 px a tick");
+		check(pointer(0.24, 0.3, 50)[0] == 0 && pointer(0.24, 0.3, 50)[1] == 0, "inside the dead zones");
+		double[] down = pointer(0, 0.5, 50);
+		check(down[0] == 0 && Math.abs(down[1] - 4.6875) < 1e-9, "a light push down is slower than across");
+		double[] diag = pointer(1, 1, 50);
+		check(diag[0] > 0 && Math.abs(diag[0] - diag[1]) < 1e-9 && Math.hypot(diag[0], diag[1]) < 12.5, "diagonals slower");
+		double[] nearX = pointer(1, 0.1, 50);
+		check(nearX[1] == 0, "snaps to straight across");
 		System.out.println("layout ok");
 	}
 

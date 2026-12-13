@@ -45,8 +45,9 @@ abstract class Station {
 
 	abstract void draw(GuiGraphicsExtractor g, AbstractContainerScreen<?> screen);
 
-	/** The console screen for a window, if it has one: crafting (not in creative), stonecutter, loom, trading. */
+	/** The console screen for a window, if it has one and the player wants them: crafting (not in creative), stonecutter, loom, trading. */
 	static @Nullable Station open(Ctx c, AbstractContainerScreen<?> s) {
+		if (!c.profile().consoleScreens) return null;
 		AbstractContainerMenu menu = s.getMenu();
 		if (Crafting.available(s)) return new Crafting(c, (AbstractCraftingMenu) menu);
 		if (menu instanceof StonecutterMenu m) return new Stonecutting(c, m);
@@ -56,7 +57,8 @@ abstract class Station {
 	}
 
 	/** What LT calls the console screen from the ordinary window, or null if there isn't one. */
-	static @Nullable String name(AbstractContainerScreen<?> s) {
+	static @Nullable String name(Ctx c, AbstractContainerScreen<?> s) {
+		if (!c.profile().consoleScreens) return null;
 		AbstractContainerMenu menu = s.getMenu();
 		if (Crafting.available(s)) return "Crafting";
 		if (menu instanceof StonecutterMenu) return "Stonecutter";
@@ -73,6 +75,12 @@ abstract class Station {
 		else this.heldFor = 0;
 		boolean want = pad.pressed(Pad.A) || (this.heldFor > REPEAT_DELAY && (this.heldFor - REPEAT_DELAY) % REPEAT_EVERY == 0);
 		return want && this.ticks - this.lastMade >= REPEAT_EVERY;
+	}
+
+	/** Say why something can't be done, with the console's "can't" sound. */
+	protected void fail(Component text) {
+		this.say(text);
+		Menus.sound("craft_fail");
 	}
 
 	protected void say(Component text) {

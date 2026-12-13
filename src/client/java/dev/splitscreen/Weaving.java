@@ -148,11 +148,11 @@ final class Weaving extends Station {
 	private void weave(Pattern p) {
 		String why = this.missing(p);
 		if (why != null) {
-			this.say(Component.literal(why));
+			this.fail(Component.literal(why));
 			return;
 		}
 		if (holding(this.menu)) {
-			this.say(Component.literal("Put down what you're holding first"));
+			this.fail(Component.literal("Put down what you're holding first"));
 			return;
 		}
 		ItemStack banner = this.chosenBanner();
@@ -163,7 +163,7 @@ final class Weaving extends Station {
 		room &= !(dyeSlot.hasItem() && !dyeSlot.getItem().is(dye)) || clear(this.menu, dyeSlot);
 		room &= !(patternSlot.hasItem() && (p.needs() == null || !patternSlot.getItem().is(p.needs()))) || clear(this.menu, patternSlot);
 		if (!room) {
-			this.say(Component.literal("Your inventory is full"));
+			this.fail(Component.literal("Your inventory is full"));
 			return;
 		}
 		if (!bannerSlot.hasItem()) put(this.menu, s -> ItemStack.isSameItemSameComponents(s, banner), bannerSlot, true);
@@ -174,7 +174,7 @@ final class Weaving extends Station {
 		int button = -1;
 		for (int i = 0; i < offered.size(); i++) if (offered.get(i).is(p.pattern().unwrapKey().orElseThrow())) button = i;
 		if (button < 0) {
-			this.say(Component.literal("The loom can't weave that"));
+			this.fail(Component.literal("The loom can't weave that"));
 			return;
 		}
 		if (this.menu.getSelectedBannerPatternIndex() != button) button(this.menu, button);
@@ -183,7 +183,7 @@ final class Weaving extends Station {
 			this.follow = made.copyWithCount(1); // carry on with the banner just made
 			this.made();
 		} else {
-			this.say(Component.literal(made.isEmpty() ? "The loom can't weave that" : "Your inventory is full"));
+			this.fail(Component.literal(made.isEmpty() ? "The loom can't weave that" : "Your inventory is full"));
 		}
 	}
 

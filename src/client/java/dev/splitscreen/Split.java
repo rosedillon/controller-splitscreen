@@ -305,6 +305,8 @@ public final class Split {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.getSingleplayerServer() == null || !EXTRAS.contains(c) || c.connection != null || c.profile != null) return;
 		c.profile = profile; // claims the name while the lookup runs
+		Settings.set("lastProfile." + c.slot, profile.name); // the picker starts on them in this seat next time
+		Settings.save();
 		run(c, () -> mc.gui.setScreen(new GenericMessageScreen(Component.literal("Looking up " + profile.name + "'s skin..."))));
 		Skins.prepare(profile).thenRunAsync(() -> {
 			if (EXTRAS.contains(c) && c.profile == profile) connectNow(c, profile); // unless they left meanwhile
@@ -385,6 +387,29 @@ public final class Split {
 			c.cursorX = Math.min(c.cursorX, mc.getWindow().getGuiScaledWidth());
 			c.cursorY = Math.min(c.cursorY, mc.getWindow().getGuiScaledHeight());
 		});
+	}
+
+	/**
+	 * The title screen's Continue: the world played last, straight from the title screen, placed above Singleplayer
+	 * and picked first. Null when there's no last world, or it's gone.
+	 */
+	public static net.minecraft.client.gui.components.@Nullable Button continueButton(net.minecraft.client.gui.screens.Screen title) {
+		Minecraft mc = Minecraft.getInstance();
+		String world = Settings.get("lastWorld", "");
+		if (world.isEmpty() || !mc.getLevelSource().levelExists(world)) return null;
+		for (var child : title.children()) {
+			if (child instanceof net.minecraft.client.gui.components.AbstractWidget w && w.getMessage().getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t && t.getKey().equals("menu.singleplayer")) {
+				return net.minecraft.client.gui.components.Button.builder(Component.literal("Continue: " + world), b -> mc.createWorldOpenFlows().openWorld(world, () -> mc.gui.setScreen(title)))
+					.bounds(w.getX(), w.getY() - 24, w.getWidth(), 20).build();
+			}
+		}
+		return null;
+	}
+
+	/** A world being opened or made (Minecraft.doWorldLoad): it's the one Continue opens next time. */
+	public static void opening(String world) {
+		Settings.set("lastWorld", world);
+		Settings.save();
 	}
 
 	public static net.minecraft.client.gui.components.Button controllersButton(net.minecraft.client.gui.screens.Screen parent, int x, int y) {

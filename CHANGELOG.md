@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Menu navigation uses Legacy4J's timing. A held direction now repeats after 300 ms and then every 100 ms, where it used to wait 400 ms and repeat every 150 ms.
+- The left stick works as a d-pad in menus from a lighter push (a quarter of the way instead of half).
+- The inventory pointer is Legacy4J's, with its art, and moves like it. It's faster at a full push, snaps to 16 directions and stays within a short distance of the window. Over a slot, a light tilt hops to the next one, which replaces the old slowdown over slots. It starts on your first hotbar slot.
+- The right stick scrolls one notch at a time and repeats while held, instead of scrolling by how far it's pushed.
+
+### New
+
+- The console editions' menu sounds, from Legacy4J: moving the selection, going back, sliders and scrolling, the on-screen keyboard's keys, screenshots, and a sound when crafting, cutting, weaving or trading can't be done.
+- More rumble. A tap as a block breaks; explosions, lightning, wardens, a primed creeper, the ender dragon and a falling anvil felt by everyone near them, stronger up close and on the side they come from; a tug when a fish bites; a kick when you fire a bow, crossbow or trident; and a pulse for a totem or a level up.
+- Trigger rumble on Xbox controllers: the attack trigger as a block breaks, and the use trigger tightening as you draw a bow, crossbow or trident.
+- A Wheel tab in controller settings, where each player picks which actions their quick wheel shows.
+- Ping on the quick wheel: a marker on the block or mob you're looking at, shown in every player's view in your seat's colour with the distance, for ten seconds.
+- Cheats on the quick wheel, for your own worlds: teleport to a friend, bring everyone to you, make it day, clear the weather, creative or survival, heal and feed, and a game rules wheel for keep inventory, the daylight and weather cycles, mob spawning, mob griefing, friendly fire, fire damage and TNT.
+- Continue on the title screen opens the world you played last, and the profile picker starts each seat on whoever sat there last time.
+- Coordinates on the quick wheel. It shows your position, which way you're facing and the biome in the top left of your own view, and picking it again hides them.
+- A "Console screens" setting for each player. Turn it off and crafting tables, the stonecutter, the loom and villagers open their vanilla windows, and LT no longer switches to a console screen.
+
 ## 1.1.0
 
 The menus, crafting and the other workstation screens now work the way they did on the console editions.

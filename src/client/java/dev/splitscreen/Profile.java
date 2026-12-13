@@ -29,6 +29,10 @@ public final class Profile {
 	boolean invertY, rumble, toggleSprint, toggleSneak;
 	/** Button hints that change with what you're doing, and the little figure in the corner while sneaking or sprinting. */
 	boolean contextHints, paperDoll;
+	/** Crafting, the stonecutter, the loom and trading open in their console-style screens; off keeps the vanilla windows. */
+	boolean consoleScreens;
+	/** Quick wheel actions this player has taken off their wheel, by label. */
+	final java.util.Set<String> wheelOff = new java.util.LinkedHashSet<>();
 	int icons; // row in Controllable's buttons.png, or -1 to match the controller
 	/** Where the skin comes from: SKIN_ACCOUNT, SKIN_BUILTIN, SKIN_FILE or SKIN_DEFAULT. */
 	String skinFrom;
@@ -57,6 +61,8 @@ public final class Profile {
 		this.toggleSneak = Boolean.parseBoolean(get("toggleSneak", "true"));
 		this.contextHints = Boolean.parseBoolean(get("contextHints", "true"));
 		this.paperDoll = Boolean.parseBoolean(get("paperDoll", "true"));
+		this.consoleScreens = Boolean.parseBoolean(get("consoleScreens", "true"));
+		for (String s : get("wheelOff", "").split(",")) if (!s.isBlank()) this.wheelOff.add(s);
 		this.icons = Math.clamp((int) number("icons", -1), -1, 9);
 		this.skinFrom = get("skinFrom", SKIN_ACCOUNT);
 		this.skinAccount = get("skinAccount", "");
@@ -164,6 +170,8 @@ public final class Profile {
 		set("toggleSneak", String.valueOf(this.toggleSneak));
 		set("contextHints", String.valueOf(this.contextHints));
 		set("paperDoll", String.valueOf(this.paperDoll));
+		set("consoleScreens", String.valueOf(this.consoleScreens));
+		set("wheelOff", String.join(",", this.wheelOff));
 		set("icons", String.valueOf(this.icons));
 		set("skinFrom", this.skinFrom);
 		set("skinAccount", this.skinAccount);
